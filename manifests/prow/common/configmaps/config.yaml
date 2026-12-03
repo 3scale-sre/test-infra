@@ -78,6 +78,21 @@ data:
         - 3scale-sre/autossl
         - 3scale-sre/apicast-cloud-hosted
         - 3scale-sre/saas-twemproxy
+      # Release pull requests (version bump + catalog update) are opened by the
+      # 3scale-robot PAT in saas-operator and marin3r. They carry this label instead
+      # of lgtm/approved and are merged once the repository checks pass; /hold always
+      # wins.
+      - author: 3scale-robot
+        labels:
+        - automated/release
+        missingLabels:
+        - needs-rebase
+        - do-not-merge/hold
+        - do-not-merge/work-in-progress
+        - do-not-merge/invalid-owners-file
+        repos:
+        - 3scale-sre/saas-operator
+        - 3scale-sre/marin3r
 
       # Contexts a pull request must pass before Tide merges it. Repositories not
       # listed here keep the default behaviour; no ProwJobs are configured in this
@@ -95,6 +110,19 @@ data:
                 - apicast-test
                 - mapping-service-test
                 skip-unknown-contexts: true
+              # left with the default skip-unknown-contexts (false) on purpose: the
+              # robot pull requests are generated, so any check that runs on them
+              # must pass, not just these three.
+              marin3r:
+                required-contexts:
+                - lint
+                - test
+                - test-e2e
+              saas-operator:
+                required-contexts:
+                - lint
+                - test
+                - test-e2e
               saas-twemproxy:
                 required-contexts:
                 - presubmit/exporter
