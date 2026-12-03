@@ -63,6 +63,44 @@ data:
         orgs:
         - 3scale
         - 3scale-sre
+      # Base-image bump pull requests are opened by the 3scale-robot PAT and carry this
+      # label instead of lgtm/approved. They still have to pass the repository's build
+      # and test contexts (see context_options below); /hold always wins.
+      - author: 3scale-robot
+        labels:
+        - automated/base-image-bump
+        missingLabels:
+        - needs-rebase
+        - do-not-merge/hold
+        - do-not-merge/work-in-progress
+        - do-not-merge/invalid-owners-file
+        repos:
+        - 3scale-sre/autossl
+        - 3scale-sre/apicast-cloud-hosted
+        - 3scale-sre/saas-twemproxy
+
+      # Contexts a pull request must pass before Tide merges it. Repositories not
+      # listed here keep the default behaviour; no ProwJobs are configured in this
+      # file, so the default set is empty.
+      context_options:
+        orgs:
+          "3scale-sre":
+            repos:
+              autossl:
+                required-contexts:
+                - test
+                skip-unknown-contexts: true
+              apicast-cloud-hosted:
+                required-contexts:
+                - apicast-test
+                - mapping-service-test
+                skip-unknown-contexts: true
+              saas-twemproxy:
+                required-contexts:
+                - presubmit/exporter
+                - presubmit/scripts
+                - presubmit/image
+                skip-unknown-contexts: true
 
     decorate_all_jobs: true
     periodics:

@@ -221,6 +221,12 @@ default:
       addedBy: anyone
       previously:
         - name: layer/operations
+    # Automation
+    - color: 0e8a16
+      description: Base image bumped by the scheduled workflow; Tide merges it once the required checks pass.
+      name: automated/base-image-bump
+      target: prs
+      addedBy: automation
 orgs:
   3scale-sre:
     labels:
