@@ -92,19 +92,19 @@ data:
         repos:
         - 3scale-sre/saas-operator
         - 3scale-sre/marin3r
-      # Staging promotion pull requests: the Tekton image updater opens them as
-      # 3scale-robot on `deploy/stg/<component>`. Prow labels them from the changed
-      # overlay (`env/stg-saas`, via owners-label) and the PR body (`kind/deploy`), so
-      # they need no human labels. The pipeline read the digest from the registry and
-      # the post-sync smoke test in staging is what marks a bad roll; /hold always wins.
+      # Staging promotion pull requests for the components whose deploy merges without a
+      # human approval: the Tekton image updater labels them `automated/stg-promotion`
+      # (the binding sets it; the label is created by label_sync). Only autossl,
+      # twemproxy, apicast and mapping-service set it. `backend`, `system` and `zync`
+      # follow an alpha stream and need an explicit approval from the 3scale product
+      # engineering team, so their pull requests keep the lgtm/approved query above.
       #
-      # Production promotion is deliberately NOT covered: those pull requests change
-      # `pro-saas` overlays, so they carry `env/pro-saas` instead, and they start from a
-      # human adding `ok-to-prod` to the staging pull request.
+      # Production promotion is not covered either: those pull requests change `pro-saas`
+      # overlays, and they start from a human adding `ok-to-prod` to the staging pull
+      # request.
       - author: 3scale-robot
         labels:
-        - env/stg-saas
-        - kind/deploy
+        - automated/stg-promotion
         includedBranches:
         - main
         missingLabels:
