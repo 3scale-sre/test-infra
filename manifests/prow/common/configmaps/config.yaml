@@ -92,6 +92,28 @@ data:
         repos:
         - 3scale-sre/saas-operator
         - 3scale-sre/marin3r
+      # Staging promotion pull requests: the Tekton image updater opens them as
+      # 3scale-robot on `deploy/stg/<component>`. Prow labels them from the changed
+      # overlay (`env/stg-saas`, via owners-label) and the PR body (`kind/deploy`), so
+      # they need no human labels. The pipeline read the digest from the registry and
+      # the post-sync smoke test in staging is what marks a bad roll; /hold always wins.
+      #
+      # Production promotion is deliberately NOT covered: those pull requests change
+      # `pro-saas` overlays, so they carry `env/pro-saas` instead, and they start from a
+      # human adding `ok-to-prod` to the staging pull request.
+      - author: 3scale-robot
+        labels:
+        - env/stg-saas
+        - kind/deploy
+        includedBranches:
+        - main
+        missingLabels:
+        - needs-rebase
+        - do-not-merge/hold
+        - do-not-merge/work-in-progress
+        - do-not-merge/invalid-owners-file
+        repos:
+        - 3scale-sre/3scale-saas
 
       # Contexts a pull request must pass before Tide merges it. Repositories not
       # listed here keep the default behaviour; no ProwJobs are configured in this
