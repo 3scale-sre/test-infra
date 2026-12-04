@@ -1,0 +1,43 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: label-sync
+  labels:
+    app.kubernetes.io/component: label-sync
+spec:
+  description: >-
+    Reconciles the labels declared in labels.yaml into the 3scale GitHub
+    organisations.
+  params:
+    - name: orgs
+      type: string
+      description: Comma separated list of organisations to sync.
+      default: "3scale-sre,3scale"
+  workspaces:
+    - name: config
+      description: Directory holding labels.yaml.
+    - name: token
+      description: >-
+        Directory holding the github-tokens secret. The token is the oauth key.
+  steps:
+    - name: sync
+      # Pinned here rather than in the images: blocks of the parent kustomization:
+      # kustomize only rewrites known pod spec paths, not Tekton steps. Upstream
+      # publishes label_sync as :latest only, so the digest is the pin.
+      image: gcr.io/k8s-prow/label_sync@sha256:d06cc8e815f25d6f0122c8b300138caa73fc03c64094fba658836faadb4fc1d9
+      args:
+        - --config=$(workspaces.config.path)/labels.yaml
+        - --token=$(workspaces.token.path)/oauth
+        - --confirm=true
+        - --orgs=$(params.orgs)
+      # The upstream image runs as root by default and OpenShift rejects that.
+      # label_sync is a static Go binary that only talks to the GitHub API, so an
+      # arbitrary non-root uid is fine.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+        seccompProfile:
+          type: RuntimeDefault

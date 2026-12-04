@@ -83,6 +83,7 @@ resources:
   - ghproxy
   - hook
   - horologium
+  - label-sync
   - prow-controller-manager
   - sinker
   - statusreconciler

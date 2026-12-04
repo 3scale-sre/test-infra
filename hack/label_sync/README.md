@@ -66,7 +66,9 @@ This will ensure that:
 - Open a PR, _with a single commit_, that:
   - Update [labels.yaml](https://github.com/3scale-sre/test-infra/blob/main/hack/label_sync/labels.yaml) with the new label(s)
   - Run `make docs` (to regenerate the labels README documentation)
-- After the PR is merged, a GitHub Action is responsible for syncing labels after a change (and daily)
+- After the PR is merged, the `label-sync` Tekton pipeline in the `prow` namespace syncs the
+  labels. It runs daily, and it can be started on demand from the OpenShift console
+  (_Pipelines > Pipelines > label-sync > Start_) or with `tkn pipeline start label-sync`.
 
 If the label needs to be seteable via prow command, using `/label foo/bar`,
 it needs to be added to the `additional_labels` list of the prow `label` plugin.
