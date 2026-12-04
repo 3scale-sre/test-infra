@@ -6,13 +6,13 @@ metadata:
     app.kubernetes.io/component: label-sync
 spec:
   description: >-
-    Reconciles the labels declared in labels.yaml into the 3scale GitHub
-    organisations.
+    Reconciles the labels declared in labels.yaml into the 3scale-sre GitHub
+    organisation.
   params:
     - name: orgs
       type: string
-      description: Comma separated list of organisations to sync.
-      default: "3scale-sre,3scale"
+      description: Organisations synced in full.
+      default: "3scale-sre"
   workspaces:
     - name: config
       description: Directory holding labels.yaml.
@@ -20,10 +20,10 @@ spec:
       description: >-
         Directory holding the github-tokens secret. The token is the oauth key.
   steps:
+    # The image is pinned here rather than in the images: block of the parent
+    # kustomization because kustomize only rewrites known pod spec paths, not Tekton
+    # steps, and upstream publishes label_sync as :latest only.
     - name: sync
-      # Pinned here rather than in the images: blocks of the parent kustomization:
-      # kustomize only rewrites known pod spec paths, not Tekton steps. Upstream
-      # publishes label_sync as :latest only, so the digest is the pin.
       image: gcr.io/k8s-prow/label_sync@sha256:d06cc8e815f25d6f0122c8b300138caa73fc03c64094fba658836faadb4fc1d9
       args:
         - --config=$(workspaces.config.path)/labels.yaml
