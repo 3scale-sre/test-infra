@@ -15,6 +15,10 @@ spec:
   tasks:
     - name: sync
       taskRef:
+        # Explicit because Tekton's webhook defaults Kind to Task on write
+        # (`PipelineTask.SetDefaults`). Argo CD has no normalisation for Tekton
+        # kinds, so leaving it out is a permanent OutOfSync diff.
+        kind: Task
         name: label-sync
       workspaces:
         - name: config

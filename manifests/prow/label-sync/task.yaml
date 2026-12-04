@@ -30,6 +30,10 @@ spec:
         - --token=$(workspaces.token.path)/oauth
         - --confirm=true
         - --orgs=$(params.orgs)
+      # Tekton stores an empty requirements object on every step, and Argo CD has
+      # no normalisation for Tekton kinds, so omitting it is a permanent OutOfSync
+      # diff. Semantically a no-op; it states what the API already holds.
+      computeResources: {}
       # The upstream image runs as root by default and OpenShift rejects that.
       # label_sync is a static Go binary that only talks to the GitHub API, so an
       # arbitrary non-root uid is fine.
