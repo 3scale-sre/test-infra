@@ -34,14 +34,15 @@ spec:
       # no normalisation for Tekton kinds, so omitting it is a permanent OutOfSync
       # diff. Semantically a no-op; it states what the API already holds.
       computeResources: {}
-      # The upstream image runs as root by default and OpenShift rejects that.
-      # label_sync is a static Go binary that only talks to the GitHub API, so an
-      # arbitrary non-root uid is fine.
+      # The upstream image runs as root by default and OpenShift rejects that, so
+      # demand a non-root uid and let restricted-v2 pick it from the namespace's
+      # allocated range. Do not pin runAsUser: the range here starts at 1000960000
+      # and any other value fails admission. Do not set seccompProfile either:
+      # Tekton turns a step-level profile into the deprecated
+      # container.seccomp.security.alpha.kubernetes.io/<step> annotation, which the
+      # SCC refuses, and the SCC applies RuntimeDefault on its own.
       securityContext:
         runAsNonRoot: true
-        runAsUser: 65532
         allowPrivilegeEscalation: false
         capabilities:
           drop: ["ALL"]
-        seccompProfile:
-          type: RuntimeDefault
