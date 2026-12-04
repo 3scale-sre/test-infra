@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/component: label-sync
 spec:
   description: >-
-    Reconciles GitHub labels from labels.yaml into the 3scale organisations.
+    Reconciles GitHub labels from labels.yaml into the 3scale-sre organisation.
     Runs from the label-sync CronJob; start it manually from the OpenShift UI or
     with `tkn pipeline start label-sync`.
   workspaces:

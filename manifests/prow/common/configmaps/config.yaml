@@ -61,7 +61,6 @@ data:
         - do-not-merge/work-in-progress
         - do-not-merge/invalid-owners-file
         orgs:
-        - 3scale
         - 3scale-sre
       # Base-image bump pull requests are opened by the 3scale-robot PAT and carry this
       # label instead of lgtm/approved. They still have to pass the repository's build
