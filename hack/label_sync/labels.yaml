@@ -232,6 +232,11 @@ default:
       name: automated/release
       target: prs
       addedBy: automation
+    - color: 0e8a16
+      description: Staging deploy opened by the image updater for a component that merges without human approval.
+      name: automated/stg-promotion
+      target: prs
+      addedBy: automation
 orgs:
   3scale-sre:
     labels:
