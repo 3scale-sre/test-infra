@@ -1,0 +1,23 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: label-sync
+  labels:
+    app.kubernetes.io/component: label-sync
+spec:
+  description: >-
+    Reconciles GitHub labels from labels.yaml into the 3scale organisations.
+    Runs from the label-sync CronJob; start it manually from the OpenShift UI or
+    with `tkn pipeline start label-sync`.
+  workspaces:
+    - name: config
+    - name: token
+  tasks:
+    - name: sync
+      taskRef:
+        name: label-sync
+      workspaces:
+        - name: config
+          workspace: config
+        - name: token
+          workspace: token

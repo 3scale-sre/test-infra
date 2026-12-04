@@ -1,0 +1,19 @@
+# Template instantiated by the label-sync CronJob. generateName keeps every run
+# distinct; the TektonConfig pruner keeps the last three PipelineRuns.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: label-sync-
+spec:
+  pipelineRef:
+    name: label-sync
+  taskRunTemplate:
+    serviceAccountName: label-sync
+  workspaces:
+    - name: config
+      configMap:
+        name: label-sync-labels
+    # github-tokens holds oauth and hmac; the task reads only oauth.
+    - name: token
+      secret:
+        secretName: github-tokens

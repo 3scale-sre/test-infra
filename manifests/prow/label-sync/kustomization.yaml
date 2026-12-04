@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Argo CD builds this tree with --load-restrictor=LoadRestrictionsNone, which is what
+# lets the labels ConfigMap be generated straight from hack/label_sync/labels.yaml
+# instead of keeping a second copy next to the manifests.
+generatorOptions:
+  # The Task references both ConfigMaps by name, and Tekton workspace references are
+  # not among the fields kustomize rewrites, so the hashed suffix must stay off.
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: label-sync-labels
+    files:
+      - ../../../hack/label_sync/labels.yaml
+  - name: label-sync-run
+    files:
+      - pipelinerun.yaml
+resources:
+  - rbac.yaml
+  - task.yaml
+  - pipeline.yaml
+  - cronjob.yaml

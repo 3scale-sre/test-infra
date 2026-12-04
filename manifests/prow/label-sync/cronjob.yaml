@@ -1,0 +1,49 @@
+# Tekton has no scheduler of its own, so a CronJob creates the PipelineRun. This is
+# deliberately a cluster object and not a GitHub scheduled workflow: workflows in a
+# repository that stays quiet for 60 days are deactivated by GitHub, which is why the
+# previous label-sync action stopped running and its token was retired.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: label-sync
+  labels:
+    app.kubernetes.io/component: label-sync
+spec:
+  # Labels drift slowly; daily is enough. Offset from :00 to stay off the hour boundary.
+  schedule: "17 3 * * *"
+  # A slow run must not overlap the next one, and a missed window is not worth
+  # catching up on later.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: label-sync
+          containers:
+            - name: create-pipelinerun
+              # soyuz is the toolbox image the platform already uses to carry
+              # kubectl into scheduled jobs.
+              image: quay.io/3scale-sre/soyuz:v4.5.6
+              command: ["/bin/sh", "-c"]
+              # In-cluster kubectl has no default namespace set, so it would create
+              # the run in "default". Take the pod's own namespace instead.
+              args:
+                - kubectl create -f /template/pipelinerun.yaml --namespace "${NAMESPACE}"
+              env:
+                - name: NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+              volumeMounts:
+                - name: template
+                  mountPath: /template
+                  readOnly: true
+          volumes:
+            - name: template
+              configMap:
+                name: label-sync-run
