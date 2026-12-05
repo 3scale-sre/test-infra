@@ -133,17 +133,19 @@ data:
                 skip-unknown-contexts: true
               # left with the default skip-unknown-contexts (false) on purpose: the
               # robot pull requests are generated, so any check that runs on them
-              # must pass, not just these three.
+              # must pass, not just the explicitly required contexts.
               marin3r:
                 required-contexts:
                 - lint
                 - test
                 - test-e2e
+                - generated / check
               saas-operator:
                 required-contexts:
                 - lint
                 - test
                 - test-e2e
+                - generated / check
               saas-twemproxy:
                 required-contexts:
                 - presubmit/exporter
