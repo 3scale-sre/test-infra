@@ -52,11 +52,11 @@ PRs run `webhook-relay-check` (jobs `webhook-relay-go`, `-terraform`, `-image`,
    commit that produced the artifact, then follow that directory's README
    (`plan -out`, review, `apply`). Check the plan creates only relay resources (HTTP
    API, Lambda, two queues, secret metadata, two roles, log groups) and no OIDC provider.
-4. **HMAC value.** Copy the *existing* Prow webhook secret into the new Secrets Manager
-   secret out of band (README of the platform root). Never put it in Git, tfvars,
-   Terraform state, logs, the terminal or a command line. It is the same value stored in
-   Vault at `kubernetes/pro-base/rosa/prow/github-tokens` (property `hmac`) and mounted
-   in hook; GitHub keeps using it unchanged.
+4. **HMAC value.** No manual step: the platform root copies the existing Prow webhook secret
+   from Vault (`kubernetes/pro-base/rosa/prow/github-tokens`, property `hmac`, the value
+   hook already mounts) into Secrets Manager during the apply. GitHub keeps using it
+   unchanged. The value ends up in the encrypted Terraform state bucket, like the other
+   Vault-to-AWS copies.
 5. **Activation PR in test-infra** (not part of the first PR, because the digest, queue URL
    and role ARN do not exist before steps 2-3):
    - add `github-webhook-relay` to `resources` in `manifests/prow/kustomization.yaml`;

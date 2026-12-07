@@ -10,6 +10,9 @@ labels:
     pairs:
       app.kubernetes.io/part-of: prow
 images:
+  - name: quay.io/3scale-sre/github-webhook-relay
+    newTag: sha-7d51329a3715
+    digest: sha256:bdc28e44663ef2391f579ead005e740b5cad434fd5cabf2e921ad30b9d03ddc9
   - name: quay.io/prow/crier
     newName: us-docker.pkg.dev/k8s-infra-prow/images/crier
     newTag: v20261124-5b5f4b60c
@@ -81,6 +84,7 @@ resources:
   - crier
   - deck
   - ghproxy
+  - github-webhook-relay
   - hook
   - horologium
   - label-sync
