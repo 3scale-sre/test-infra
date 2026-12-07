@@ -1,0 +1,160 @@
+# Publish the GitHub webhook relay build outputs from main:
+#   - forwarder image quay.io/3scale-sre/github-webhook-relay:sha-<12 hex>
+#   - Lambda artifact `lambda-<12 hex>` (bootstrap.zip, bootstrap.zip.sha256, build.json)
+#
+# Notes:
+#   - Publishing the image does NOT roll out any pod: the Deployment pins a digest
+#     in manifests/prow/kustomization.yaml, which is bumped by a reviewed PR.
+#   - Deploying the Lambda is manual from the platform repo, using the ZIP taken
+#     from this artifact. This workflow has no AWS access (no id-token, no keys).
+#   - The artifact expires after 90 days; rebuild from the same commit reproduces
+#     identical ZIP bytes (deterministic build), so the sha256 stays valid.
+#   - sha-<12> tags are never retargeted: a rerun reuses the existing digest.
+#   - No path filters: every push to main publishes (cheap, keeps tags 1:1 with commits).
+#
+# Credentials are the org-wide secrets used by the other 3scale-sre image workflows:
+#   REGISTRY_USER      Quay account/robot with write on quay.io/3scale-sre/github-webhook-relay
+#   REGISTRY_PASSWORD  its token
+# The Quay repository must exist and the robot must have write access to it.
+
+name: webhook-relay-publish
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webhook-relay-publish-${{ github.sha }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: quay.io/3scale-sre/github-webhook-relay
+
+jobs:
+  publish:
+    name: publish image and lambda artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Quay credentials are configured
+        env:
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: |
+          missing=""
+          if [ -z "${REGISTRY_USER}" ]; then
+            missing="REGISTRY_USER"
+          fi
+          if [ -z "${REGISTRY_PASSWORD}" ]; then
+            missing="${missing:+${missing}, }REGISTRY_PASSWORD"
+          fi
+          if [ -n "${missing}" ]; then
+            echo "::error::Missing secret(s): ${missing}. These are organisation-wide secrets of 3scale-sre (a Quay account or robot with write access to ${IMAGE}) and must be visible to this repository: Settings -> Secrets and variables -> Actions, org secrets -> repository access."
+            exit 1
+          fi
+
+      - name: Check out the triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: github-webhook-relay/go.mod
+          cache-dependency-path: github-webhook-relay/go.sum
+
+      - name: Unit tests
+        run: make -C github-webhook-relay test
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Resolve image tag
+        id: meta
+        run: |
+          echo "sha12=${GITHUB_SHA:0:12}" >> "${GITHUB_OUTPUT}"
+          echo "tag=sha-${GITHUB_SHA:0:12}" >> "${GITHUB_OUTPUT}"
+
+      - name: Log in to Quay
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: quay.io
+          username: ${{ secrets.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - name: Check whether the image tag already exists
+        id: exists
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if digest="$(docker buildx imagetools inspect "${IMAGE}:${TAG}" --format '{{.Manifest.Digest}}' 2>/dev/null)" && [ -n "${digest}" ]; then
+            echo "${IMAGE}:${TAG} already exists (${digest}); reusing it, not pushing again"
+            echo "exists=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "exists=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Build and push
+        if: steps.exists.outputs.exists != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: github-webhook-relay
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          provenance: mode=max
+          sbom: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/3scale-sre/test-infra
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.tag }}
+
+      - name: Resolve image digest
+        id: digest
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          digest="$(docker buildx imagetools inspect "${IMAGE}:${TAG}" --format '{{.Manifest.Digest}}')"
+          test -n "${digest}" || { echo "::error::could not resolve digest of ${IMAGE}:${TAG}"; exit 1; }
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+          echo "image ${IMAGE}:${TAG}@${digest}"
+
+      - name: Build Lambda ZIP
+        env:
+          COMMIT: ${{ github.sha }}
+          IMAGE_DIGEST: ${{ steps.digest.outputs.digest }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: make -C github-webhook-relay lambda-zip
+
+      - name: Upload Lambda artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lambda-${{ steps.meta.outputs.sha12 }}
+          path: |
+            github-webhook-relay/dist/bootstrap.zip
+            github-webhook-relay/dist/bootstrap.zip.sha256
+            github-webhook-relay/dist/build.json
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Summary
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+        run: |
+          hex="$(sed -n 's/.*"sha256_hex": "\(.*\)".*/\1/p' github-webhook-relay/dist/build.json)"
+          b64="$(sed -n 's/.*"sha256_base64": "\(.*\)".*/\1/p' github-webhook-relay/dist/build.json)"
+          {
+            echo "### webhook relay published"
+            echo
+            echo "- image: \`${IMAGE}:${TAG}@${DIGEST}\`"
+            echo "- lambda ZIP sha256 (hex): \`${hex}\`"
+            echo "- lambda ZIP sha256 (base64, Terraform filebase64sha256): \`${b64}\`"
+            echo "- artifact: \`lambda-${GITHUB_SHA:0:12}\` (expires in 90 days)"
+          } >> "${GITHUB_STEP_SUMMARY}"

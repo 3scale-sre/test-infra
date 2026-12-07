@@ -1,1 +1,3 @@
 .vscode/
+github-webhook-relay/bin/
+github-webhook-relay/dist/

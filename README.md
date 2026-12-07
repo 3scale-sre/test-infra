@@ -28,3 +28,12 @@ Roll out the consumer workflows and confirm that exact check name on their PRs
 before deploying the Tide requirement. Older open PRs may need rebasing or
 refreshing to emit the new check. The required contexts are configured in
 `manifests/prow/common/configmaps/config.yaml`.
+
+## GitHub webhook relay
+
+The organization-level Prow webhook can be delivered through an AWS-managed ingress
+(API Gateway → Lambda → SQS) and an outbound-only forwarder in the `prow` namespace,
+so the hook does not need a public inbound path. Code, image, Terraform module and the
+operations guide (provisioning, cutover, rollback, DLQ handling) live in
+[`github-webhook-relay/`](github-webhook-relay/README.md); the AWS deployment is
+applied manually from `3scale-sre/platform`.

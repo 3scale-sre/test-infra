@@ -1,0 +1,91 @@
+---
+# Requires ConfigMap `github-webhook-relay` (keys queue-url, role-arn, aws-region),
+# created by the activation PR with the real Terraform output values. The image tag
+# below is replaced by the digest pin of the `images:` entry in
+# manifests/prow/kustomization.yaml (same convention as the other Prow images).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/name: github-webhook-relay
+  name: github-webhook-relay
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: github-webhook-relay
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: github-webhook-relay
+    spec:
+      containers:
+        - env:
+            - name: QUEUE_URL
+              valueFrom:
+                configMapKeyRef:
+                  key: queue-url
+                  name: github-webhook-relay
+            - name: AWS_ROLE_ARN
+              valueFrom:
+                configMapKeyRef:
+                  key: role-arn
+                  name: github-webhook-relay
+            - name: AWS_REGION
+              valueFrom:
+                configMapKeyRef:
+                  key: aws-region
+                  name: github-webhook-relay
+            - name: HOOK_URL
+              value: http://hook.prow.svc:8888/hook
+            - name: AWS_WEB_IDENTITY_TOKEN_FILE
+              value: /var/run/secrets/aws/token
+            - name: AWS_ROLE_SESSION_NAME
+              value: github-webhook-relay
+            - name: AWS_STS_REGIONAL_ENDPOINTS
+              value: regional
+          image: quay.io/3scale-sre/github-webhook-relay:kustomization-overlay
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          name: github-webhook-relay
+          ports:
+            - containerPort: 8081
+              name: health
+          resources:
+            limits:
+              cpu: 100m
+              memory: 64Mi
+            requests:
+              cpu: 5m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /var/run/secrets/aws
+              name: aws-token
+              readOnly: true
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: github-webhook-relay
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: aws-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: sts.amazonaws.com
+                  expirationSeconds: 3600
+                  path: token

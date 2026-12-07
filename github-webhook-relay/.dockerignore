@@ -1,0 +1,7 @@
+bin/
+dist/
+test/
+**/*_test.go
+*.md
+Dockerfile
+.dockerignore
