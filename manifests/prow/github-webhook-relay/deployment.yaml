@@ -1,8 +1,7 @@
 ---
-# Requires ConfigMap `github-webhook-relay` (keys queue-url, role-arn, aws-region),
-# created by the activation PR with the real Terraform output values. The image tag
-# below is replaced by the digest pin of the `images:` entry in
-# manifests/prow/kustomization.yaml (same convention as the other Prow images).
+# Settings come from ConfigMap `github-webhook-relay` (configmap.yaml). The image is
+# replaced by the pin of the `images:` entry in manifests/prow/kustomization.yaml
+# (same convention as the other Prow images).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
