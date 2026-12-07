@@ -49,24 +49,7 @@ jobs:
       - name: Unit tests
         run: make test
 
-      - name: Start ElasticMQ (SQS wire-protocol server, relaxed size limits)
-        # Index digest of softwaremill/elasticmq-native:1.6.11. The config lifts the
-        # emulator's 256 KiB message limit to match the real SQS 1 MiB limit.
-        run: |
-          docker run -d --name elasticmq -p 9324:9324 \
-            -v "${GITHUB_WORKSPACE}/github-webhook-relay/test/elasticmq.conf:/opt/elasticmq.conf:ro" \
-            softwaremill/elasticmq-native:1.6.11@sha256:fe3af4a8dd59f310b20e07ec3499cfdeb16a14f518c95ad7e70f200845dce3f5
-          for _ in $(seq 1 30); do
-            if curl -s -o /dev/null http://localhost:9324/; then exit 0; fi
-            sleep 1
-          done
-          docker logs elasticmq
-          echo "::error::ElasticMQ did not start"
-          exit 1
-
-      - name: Integration tests (ElasticMQ)
-        env:
-          SQS_ENDPOINT: http://localhost:9324
+      - name: Integration tests (real binaries, ElasticMQ)
         run: make integration
 
   terraform:

@@ -19,14 +19,27 @@ fmt-check:
 staticcheck:
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 
-# Requires SQS_ENDPOINT: an ElasticMQ (SQS-compatible) endpoint, e.g.
-#   docker run -d -p 9324:9324 -v $PWD/test/elasticmq.conf:/opt/elasticmq.conf:ro,Z \
-#     softwaremill/elasticmq-native:1.6.11
-#   SQS_ENDPOINT=http://localhost:9324 make integration
-# (the config lifts the emulator's 256 KiB limit; the cap-boundary test needs it)
+# Starts a throwaway ElasticMQ (SQS wire-protocol server), runs the real-binary
+# integration tests against it and always removes it. CONTAINER=podman works too.
+# The config lifts the emulator's 256 KiB limit (the cap-boundary test needs 1 MiB).
+# To use an already running endpoint instead: SQS_ENDPOINT=http://host:9324 make integration
+CONTAINER ?= docker
+ELASTICMQ_IMAGE ?= softwaremill/elasticmq-native:1.6.11@sha256:fe3af4a8dd59f310b20e07ec3499cfdeb16a14f518c95ad7e70f200845dce3f5
 integration:
-	@test -n "$$SQS_ENDPOINT" || { echo "SQS_ENDPOINT is required (ElasticMQ endpoint)"; exit 1; }
-	go test -count=1 -tags integration ./test/...
+	@set -e; \
+	if [ -n "$$SQS_ENDPOINT" ]; then \
+		go test -count=1 -tags integration ./test/...; exit $$?; \
+	fi; \
+	name=relay-elasticmq-$$$$; \
+	trap '$(CONTAINER) rm -f $$name >/dev/null 2>&1' EXIT; \
+	$(CONTAINER) run -d --name $$name -p 127.0.0.1::9324 \
+		-v "$(CURDIR)/test/elasticmq.conf:/opt/elasticmq.conf:ro,Z" $(ELASTICMQ_IMAGE) >/dev/null; \
+	port=$$($(CONTAINER) port $$name 9324/tcp | head -n1 | sed 's/.*://'); \
+	ready=; for _ in $$(seq 1 60); do \
+		if curl -s -o /dev/null "http://127.0.0.1:$$port/"; then ready=1; break; fi; sleep 1; \
+	done; \
+	[ -n "$$ready" ] || { $(CONTAINER) logs $$name; echo "ElasticMQ did not start"; exit 1; }; \
+	SQS_ENDPOINT="http://127.0.0.1:$$port" go test -count=1 -tags integration ./test/...
 
 # Deterministic Lambda artifact: dist/bootstrap.zip (single file `bootstrap`, mtime 0,
 # mode 0755), dist/bootstrap.zip.sha256 and dist/build.json. Optional env:
