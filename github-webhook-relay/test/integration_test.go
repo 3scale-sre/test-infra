@@ -647,9 +647,10 @@ func TestQueuedBacklogSurvivesForwarderRestart(t *testing.T) {
 	first.stop(t) // forwarder down: messages buffer in SQS
 	send(fixtures["unicode"])
 	send(fixtures["no repository"])
-	if n := s.q.depth(t, s.q.url); n != 2 {
-		t.Fatalf("queue depth while the consumer is down = %d, want 2", n)
-	}
+	// Queue attributes are approximate by definition; wait for them to settle.
+	waitFor(t, "both messages buffered while the consumer is down", 5*time.Second, func() bool {
+		return s.q.depth(t, s.q.url) == 2
+	})
 	s.startForwarder(t)
 	waitFor(t, "backlog drained", 30*time.Second, func() bool { return len(hook.accepted()) == 3 })
 }
