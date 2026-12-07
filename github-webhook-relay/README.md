@@ -65,8 +65,9 @@ make image           # forwarder image, scratch + CA bundle + nonroot
 fake Lambda Runtime API with API Gateway v2 events, the forwarder talks to an SQS
 wire-protocol server (ElasticMQ), and the destination enforces Prow's hook rules. It
 covers byte/HMAC preservation (text and base64 bodies), invalid signatures, the size
-cap, retry, dead-lettering and backlog recovery. See the `Makefile` for the ElasticMQ
-command. It cannot prove real AWS behaviour (STS web identity, IAM, API Gateway); that
+cap, retry, dead-lettering and backlog recovery. The target starts and removes its own
+ElasticMQ container (`CONTAINER=podman` works). It cannot prove real AWS behaviour
+(STS web identity, IAM, API Gateway); that
 is checked after deployment, see the operations guide.
 
 ## Logging
