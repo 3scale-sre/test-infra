@@ -1,0 +1,15 @@
+# Forwarder for the managed GitHub webhook relay (SQS -> http://hook.prow.svc:8888/hook).
+#
+# NOT wired into manifests/prow/kustomization.yaml yet, so Argo CD does not deploy
+# it. The activation PR must:
+#   - add `github-webhook-relay` to the resources of manifests/prow/kustomization.yaml,
+#   - add an `images:` entry there pinning quay.io/3scale-sre/github-webhook-relay to
+#     the digest printed by the webhook-relay-publish workflow,
+#   - add a configmap.yaml (listed below) named `github-webhook-relay` with keys
+#     queue-url, role-arn and aws-region, filled from the Terraform outputs
+#     (queue_url, forwarder_role_arn) and the queue's region.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - serviceaccount.yaml

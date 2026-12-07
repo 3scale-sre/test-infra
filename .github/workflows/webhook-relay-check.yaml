@@ -1,0 +1,143 @@
+# Pull request checks for the GitHub webhook relay (github-webhook-relay/,
+# terraform/modules/github-webhook-relay/, manifests/prow/github-webhook-relay/).
+#
+# No path filters on purpose: Tide treats every reported context as required, so
+# each job below must report on every pull request. The job `name:` values are
+# the Tide context names. No secrets, no registry login, no cloud access.
+
+name: webhook-relay-check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webhook-relay-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: webhook-relay-go
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: github-webhook-relay
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: github-webhook-relay/go.mod
+          cache-dependency-path: github-webhook-relay/go.sum
+
+      - name: gofmt
+        run: make fmt-check
+
+      - name: go vet
+        run: make vet
+
+      - name: staticcheck
+        run: make staticcheck
+
+      - name: Unit tests
+        run: make test
+
+      - name: Start ElasticMQ (SQS wire-protocol server, relaxed size limits)
+        # Index digest of softwaremill/elasticmq-native:1.6.11. The config lifts the
+        # emulator's 256 KiB message limit to match the real SQS 1 MiB limit.
+        run: |
+          docker run -d --name elasticmq -p 9324:9324 \
+            -v "${GITHUB_WORKSPACE}/github-webhook-relay/test/elasticmq.conf:/opt/elasticmq.conf:ro" \
+            softwaremill/elasticmq-native:1.6.11@sha256:fe3af4a8dd59f310b20e07ec3499cfdeb16a14f518c95ad7e70f200845dce3f5
+          for _ in $(seq 1 30); do
+            if curl -s -o /dev/null http://localhost:9324/; then exit 0; fi
+            sleep 1
+          done
+          docker logs elasticmq
+          echo "::error::ElasticMQ did not start"
+          exit 1
+
+      - name: Integration tests (ElasticMQ)
+        env:
+          SQS_ENDPOINT: http://localhost:9324
+        run: make integration
+
+  terraform:
+    name: webhook-relay-terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/modules/github-webhook-relay
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: terraform init
+        run: terraform init -backend=false -input=false
+
+      - name: terraform validate
+        run: terraform validate
+
+      - name: terraform test
+        run: terraform test
+
+  image:
+    name: webhook-relay-image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: github-webhook-relay
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: github-webhook-relay:ci
+
+      - name: Assert image user and entrypoint
+        run: |
+          user="$(docker image inspect github-webhook-relay:ci --format '{{.Config.User}}')"
+          entrypoint="$(docker image inspect github-webhook-relay:ci --format '{{json .Config.Entrypoint}}')"
+          test "${user}" = "65532:65532" || { echo "::error::unexpected Config.User: ${user}"; exit 1; }
+          test "${entrypoint}" = '["/forwarder"]' || { echo "::error::unexpected Entrypoint: ${entrypoint}"; exit 1; }
+
+  manifests:
+    name: webhook-relay-manifests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Render Prow manifests (Argo CD uses LoadRestrictionsNone)
+        run: kubectl kustomize --load-restrictor=LoadRestrictionsNone manifests/prow >/dev/null
+
+      - name: Render relay manifests
+        run: kubectl kustomize --load-restrictor=LoadRestrictionsNone manifests/prow/github-webhook-relay >/dev/null

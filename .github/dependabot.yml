@@ -1,0 +1,41 @@
+# Weekly dependency updates for the GitHub webhook relay. Updates are grouped
+# (minor/patch) and capped to keep review load low. Nothing is auto-merged:
+# PRs go through the normal Prow/Tide flow. No labels are set because
+# hack/label_sync/labels.yaml defines none for dependency updates.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /github-webhook-relay
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /github-webhook-relay
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: terraform
+    directory: /terraform/modules/github-webhook-relay
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      terraform-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
