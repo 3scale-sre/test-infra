@@ -152,6 +152,15 @@ data:
                 - presubmit/scripts
                 - presubmit/image
                 skip-unknown-contexts: true
+              # Checks of the webhook relay workflows (.github/workflows/webhook-relay-check.yaml);
+              # the job names are the contexts. They run on every pull request (no path filter).
+              # Default skip-unknown-contexts (false): any other reported check must pass too.
+              test-infra:
+                required-contexts:
+                - webhook-relay-go
+                - webhook-relay-terraform
+                - webhook-relay-image
+                - webhook-relay-manifests
 
     decorate_all_jobs: true
     periodics:
