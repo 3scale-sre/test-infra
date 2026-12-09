@@ -62,8 +62,10 @@ PRs run `webhook-relay-check` (jobs `webhook-relay-go`, `-terraform`, `-image`,
    and role ARN do not exist before steps 2-3):
    - add `github-webhook-relay` to `resources` in `manifests/prow/kustomization.yaml`;
    - add an `images:` entry for `quay.io/3scale-sre/github-webhook-relay` with the digest;
-   - add `configmap.yaml` named `github-webhook-relay` (keys `queue-url`, `role-arn`,
-     `aws-region`) from the Terraform outputs `queue_url`, `forwarder_role_arn`.
+   - set `queue-url`, `role-arn` and `aws-region` in the `configMapGenerator` of
+     `manifests/prow/github-webhook-relay/kustomization.yaml` from the Terraform outputs
+     `queue_url`, `forwarder_role_arn`. The generated name carries a content hash, so a later
+     change of a value rolls the pod (the forwarder reads these once, at start).
    Review, merge; the existing Argo CD `prow` application syncs it.
 6. **Required checks.** After the workflows have reported on a PR, add the exact job names
    to `tide.context_options` for `3scale-sre/test-infra` in
