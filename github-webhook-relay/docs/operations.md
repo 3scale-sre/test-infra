@@ -140,8 +140,8 @@ Requires someone with `admin:org_hook` (the day-to-day token lacks it).
    test transport.
 4. Check *Recent deliveries* for **other repositories** in the organization (they now all
    flow through the relay) and look for non-2xx.
-5. Keep the old ingress and its blackbox probe during observation. Tekton's
-   `3scale-saas` webhook and ingress are not part of this cutover (section 8).
+5. The old public ingress and its blackbox probe were retired after the relay was accepted
+   (see the end of section 6). Tekton's `3scale-saas` webhook is covered in section 8.
 
 Observation checklist (record measured results): ordinary forwarder rollout (`oc rollout
 restart`), recovery of queued deliveries after a short consumer interruption (queue drains,
@@ -149,10 +149,16 @@ nothing in the DLQ), Lambda error/throttle and queue-age/DLQ signals in CloudWat
 
 ## 6. Rollback
 
-1. Stop the forwarder: `oc -n prow scale deploy/github-webhook-relay --replicas=0`
+The old direct path (`https://prow-hook.mgmt.3sca.net/hook`, ingress `prow-hook` and its probe)
+has been retired, so there is no URL to flip back to. To go back to direct delivery:
+
+1. Revert the PR that removed `manifests/prow/common/ingresses/prow-hook.yaml` and
+   `probes/probe-hook.yaml`; Argo recreates the ingress, cert-manager reissues the certificate
+   and external-dns the record. Wait until `https://prow-hook.mgmt.3sca.net/hook` answers.
+2. Edit the org webhook to that URL, same secret and events.
+3. Stop the forwarder: `oc -n prow scale deploy/github-webhook-relay --replicas=0`
    (revert the activation PR afterwards or Argo will undo the scale).
-2. Edit the org webhook back to the **recorded original URL**, same secret and events.
-3. Leave the queues alone. **Do not drain or replay the backlog** into Prow after
+4. Leave the queues alone. **Do not drain or replay the backlog** into Prow after
    restoring direct delivery; stale events may be wrong now. Inspect it only to decide on
    a deliberate replay.
 
@@ -161,10 +167,9 @@ automatically: redeliver from *Recent deliveries* (or `gh api -X POST
 orgs/3scale-sre/hooks/<id>/deliveries/<delivery_id>/attempts`) or repeat the trigger
 (for example `/retest`, a new push).
 
-Do not delete the old Prow public ingress/probe (`manifests/prow/common/ingresses/prow-hook.yaml`,
-`probes/probe-hook.yaml`) during the initial cutover; remove them in a separate, later
-cleanup once the relay is accepted. The Tekton ingress is removed on its own schedule
-(section 8).
+The old Prow public ingress/probe (`manifests/prow/common/ingresses/prow-hook.yaml`,
+`probes/probe-hook.yaml`) were removed once the relay was accepted. The Tekton ingress was
+retired the same way (section 8), so no public ingress remains for either webhook.
 
 ## 7. Day-2
 
@@ -177,11 +182,15 @@ sync (one replica, `Recreate`; messages wait in SQS during the restart).
 README. AWS patches the `provided.al2023` OS (runtime update mode `Auto`), but not the compiled Go binary
 or its dependencies: a Go/library security fix needs the new ZIP and a manual apply.
 
-**Secret rotation.** Update the secret in Vault (hook picks it up through the
-ExternalSecret, ~1 min) and Secrets Manager (the Lambda reads it on every request), then
+**Secret rotation.** Update the secret in Vault (hook, or the Tekton interceptor, picks it up
+through the ExternalSecret, ~1 min), then copy it to Secrets Manager with `make plan` /
+`make apply` in the matching platform root (`github-webhook-relay-prow` or `-tekton`; the
+copy is written only by Terraform, and the Lambda then reads it on every request), then update
 the GitHub webhook secret. There is a short window where one side has the new value;
 deliveries signed with the old one fail authentication (`401`) and are not retried by
-GitHub. Pick a quiet moment and redeliver what failed.
+GitHub, and anything queued then keeps its old signature and is rejected by the receiver.
+Pick a quiet moment and redeliver what failed. The full procedure is in
+`3scale-sre/platform` `docs/credential-rotation/github-webhooks.md`.
 
 **Where to look.**
 
@@ -191,8 +200,11 @@ GitHub. Pick a quiet moment and redeliver what failed.
   `hook_rejected`, `hook_unreachable`, `decode_error`, `delete_error`, `receive_error`).
 - Queue age and DLQ depth: SQS `ApproximateAgeOfOldestMessage`,
   `ApproximateNumberOfMessagesVisible` on the DLQ; Lambda `Errors`, `Throttles`; API
-  `4xx/5xx`. These are not wired into Prometheus yet (follow-up in `platform`, low-urgency
-  warnings only).
+  `4xx/5xx`. The `pro-base` CloudWatch exporter (`3scale-sre/platform`, prometheus-exporter
+  overlay) exports the Lambda, API and queue series of both relays, and the low-urgency
+  warnings `GitHubWebhookRelayIngressErrors`, `GitHubWebhookRelayQueueStalled` and
+  `GitHubWebhookRelayDeadLetters` fire for either of them (the alert labels name the
+  function, API or queue).
 
 **DLQ.** A message lands there after 5 failed receives. Retention is 14 days. Typical
 causes: hook down for more than about 5 minutes (60 s visibility × 5 receives), hook
@@ -237,8 +249,9 @@ Differences from the Prow instance:
   Manager.
 - No filtering at the edge: every `pull_request` delivery of the repository is queued, and the
   listener's interceptors (`github`, then the `cel` filter on repository labels and
-  `action == labeled`) keep deciding what starts a PipelineRun. A delivery the listener accepts
-  and filters out is still a 2xx for the forwarder.
+  `action == labeled`) keep deciding what starts a PipelineRun. The listener answers `202` to
+  every delivery, including ones its interceptors reject, so the forwarder always acknowledges
+  and a rejection never reaches the DLQ.
 - Replays are harmless: the promotion pipeline is a no-op when a promotion pull request
   already exists.
 
@@ -246,9 +259,12 @@ Differences from the Prow instance:
 payload): section 4 steps a, c and d apply with these substitutions: Deployment
 `github-webhook-relay` in `3scale-pipelines`, the Tekton secret, the Tekton endpoint, and, for
 b, `oc -n 3scale-pipelines port-forward svc/el-tkn-gh-webhook 18080:8080` (the listener has no
-`/hook`; the signature header is `X-Hub-Signature-256` over the body). Record what the listener
-answers to a valid, an invalid and a CEL-filtered delivery: the forwarder deletes a message only
-on 2xx, so a non-2xx answer to a filtered event would walk it into the DLQ.
+`/hook`; the signature header is `X-Hub-Signature-256` over the body, the interceptor ignores
+`X-Hub-Signature` alone). The listener's HTTP status says nothing about acceptance: read the
+outcome of each delivery in `oc -n openshift-pipelines logs deploy/tekton-triggers-core-interceptors`
+(`Continue:true` for the `github` interceptor, then the CEL `FailedPrecondition` for a filtered
+event; `payload signature check failed` / `no X-Hub-Signature-256 header set` for a rejected one).
+Rejections are therefore invisible in the forwarder log and the DLQ.
 
 **Cutover.** Edit the existing repository webhook of `3scale-sre/3scale-saas` (payload URL
 only; secret, `application/json`, SSL verification and the `pull_request` subscription stay).
@@ -257,9 +273,11 @@ webhook can be edited with the repository-scoped token; no organization hook per
 needed. Check *Recent deliveries*, then run a controlled label test on a disposable pull
 request; never use a real production promotion to test transport.
 
-**Rollback.** Edit the webhook back to the recorded URL (the public ingress stays until the
-relay is accepted) and optionally scale the forwarder to 0 through its manifest. Do not replay
-the queue into the listener afterwards.
+**Rollback.** The public ingress `tkn-gh-webhook` has been retired, so there is no URL to flip
+back to. Revert the PR that removed `manifests/3scale-pipelines/overlays/pro-base/rosa/ingresses/`
+in `3scale-saas`, wait for the ingress and certificate, edit the webhook back to
+`https://tkn-gh-webhook.mgmt.3sca.net/hooks`, and optionally scale the forwarder to 0 through its
+manifest. Do not replay the queue into the listener afterwards.
 
 **Day-2.** An image bump is two reviewed PRs: the digest pin in `3scale-saas` for Tekton and
 in `manifests/prow/kustomization.yaml` for Prow. A Lambda change is two `ref=` bumps and two
