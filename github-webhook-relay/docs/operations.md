@@ -225,7 +225,7 @@ does not reach the other.
 
 Differences from the Prow instance:
 
-- Route `POST /webhooks/tekton`; resources are named `pro-base-tekton*`.
+- Route `POST /webhooks/tekton`; resources are named `pro-base-tekton-github-webhook-relay*`.
 - The forwarder runs in `3scale-pipelines` (identity
   `system:serviceaccount:3scale-pipelines:github-webhook-relay`) with
   `HOOK_URL=http://el-tkn-gh-webhook.3scale-pipelines.svc.cluster.local:8080`. The listener
