@@ -17,7 +17,7 @@ flowchart LR
 |---|---|
 | `cmd/ingress`, `cmd/forwarder`, `internal/*` | this module (`github-webhook-relay/`) |
 | AWS resources (module) | [`terraform/modules/github-webhook-relay/`](../terraform/modules/github-webhook-relay/README.md) |
-| AWS deployment (calling root, state) | `3scale-sre/platform` `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay/` |
+| AWS deployment (calling root, state) | `3scale-sre/platform` `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay-prow/` |
 | Forwarder workload | [`manifests/prow/github-webhook-relay/`](../manifests/prow/github-webhook-relay) |
 | CI | `.github/workflows/webhook-relay-{check,publish}.yaml` |
 | Operations | [docs/operations.md](docs/operations.md) |

@@ -16,7 +16,7 @@ and OWNERS checks are untouched and remain the merge authority.
 | Go code, image, Lambda ZIP, CI | `test-infra` | `github-webhook-relay/`, `.github/workflows/webhook-relay-*.yaml` |
 | AWS resources (module) | `test-infra` | `terraform/modules/github-webhook-relay/` |
 | Forwarder Deployment | `test-infra` (Argo app `prow`) | `manifests/prow/github-webhook-relay/` |
-| AWS deployment, state, OIDC wiring | `platform` | `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay/` |
+| AWS deployment, state, OIDC wiring | `platform` | `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay-prow/` |
 | Webhook configuration | GitHub org `3scale-sre` | Settings → Webhooks (needs `admin:org_hook`) |
 
 AWS: management account, `us-east-1`. Applying Terraform is a manual SRE action from a
@@ -49,7 +49,7 @@ PRs run `webhook-relay-check` (jobs `webhook-relay-go`, `-terraform`, `-image`,
    Prefer a relay-only robot to broadening the shared one.
 2. **Publish.** Merge the PR to `main`; note the image digest and artifact from the run.
 3. **AWS.** In `platform`, set the module `ref=` in
-   `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay/main.tf` to the immutable
+   `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay-prow/main.tf` to the immutable
    commit that produced the artifact, then follow that directory's README
    (`plan -out`, review, `apply`). Check the plan creates only relay resources (HTTP
    API, Lambda, two queues, secret metadata, two roles, log groups) and no OIDC provider.
