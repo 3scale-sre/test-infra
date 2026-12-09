@@ -17,14 +17,16 @@ flowchart LR
 |---|---|
 | `cmd/ingress`, `cmd/forwarder`, `internal/*` | this module (`github-webhook-relay/`) |
 | AWS resources (module) | [`terraform/modules/github-webhook-relay/`](../terraform/modules/github-webhook-relay/README.md) |
-| AWS deployment (calling root, state) | `3scale-sre/platform` `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay/` |
+| AWS deployment (calling root, state) | `3scale-sre/platform` `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay-prow/` |
 | Forwarder workload | [`manifests/prow/github-webhook-relay/`](../manifests/prow/github-webhook-relay) |
 | CI | `.github/workflows/webhook-relay-{check,publish}.yaml` |
 | Operations | [docs/operations.md](docs/operations.md) |
+| Tekton instance (second, independent deployment of the same code) | [docs/operations.md §8](docs/operations.md); platform root `github-webhook-relay-tekton/`, forwarder in `3scale-saas` `manifests/3scale-pipelines/overlays/pro-base/rosa/github-webhook-relay/` |
 
 ## Behaviour in one page
 
-- **Ingress** accepts only `POST /webhooks/prow` with `Content-Type: application/json`,
+- **Ingress** accepts only `POST` on its configured route (`ROUTE_PATH`; `/webhooks/prow` by
+  default, `/webhooks/tekton` for the Tekton instance) with `Content-Type: application/json`,
   validates `X-Hub-Signature-256` against the secret in Secrets Manager (read on every
   request, so rotation needs no restart), and enqueues a versioned envelope holding the
   **original body bytes** (base64) plus an allowlist of headers (`Content-Type`,

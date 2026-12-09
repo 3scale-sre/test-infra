@@ -1,8 +1,9 @@
 # GitHub webhook relay — operations
 
 Audience: SRE. Scope: the organization-level Prow webhook of `3scale-sre`
-(all events) relayed through API Gateway → Lambda → SQS → forwarder → Prow hook.
-Tekton's `3scale-saas` `pull_request` webhook is **not** part of this relay.
+(all events) relayed through API Gateway → Lambda → SQS → forwarder → Prow hook, and,
+as a second, fully separate instance, the `3scale-saas` `pull_request` repository webhook
+relayed to the Tekton EventListener (section 8). Sections 1-7 describe the Prow instance.
 
 This is a best-effort, low-maintenance transport. It is not exactly-once, ordered or
 highly available, and a `202` from the edge does not mean Prow finished anything. Tide
@@ -15,7 +16,7 @@ and OWNERS checks are untouched and remain the merge authority.
 | Go code, image, Lambda ZIP, CI | `test-infra` | `github-webhook-relay/`, `.github/workflows/webhook-relay-*.yaml` |
 | AWS resources (module) | `test-infra` | `terraform/modules/github-webhook-relay/` |
 | Forwarder Deployment | `test-infra` (Argo app `prow`) | `manifests/prow/github-webhook-relay/` |
-| AWS deployment, state, OIDC wiring | `platform` | `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay/` |
+| AWS deployment, state, OIDC wiring | `platform` | `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay-prow/` |
 | Webhook configuration | GitHub org `3scale-sre` | Settings → Webhooks (needs `admin:org_hook`) |
 
 AWS: management account, `us-east-1`. Applying Terraform is a manual SRE action from a
@@ -48,7 +49,7 @@ PRs run `webhook-relay-check` (jobs `webhook-relay-go`, `-terraform`, `-image`,
    Prefer a relay-only robot to broadening the shared one.
 2. **Publish.** Merge the PR to `main`; note the image digest and artifact from the run.
 3. **AWS.** In `platform`, set the module `ref=` in
-   `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay/main.tf` to the immutable
+   `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay-prow/main.tf` to the immutable
    commit that produced the artifact, then follow that directory's README
    (`plan -out`, review, `apply`). Check the plan creates only relay resources (HTTP
    API, Lambda, two queues, secret metadata, two roles, log groups) and no OIDC provider.
@@ -61,8 +62,10 @@ PRs run `webhook-relay-check` (jobs `webhook-relay-go`, `-terraform`, `-image`,
    and role ARN do not exist before steps 2-3):
    - add `github-webhook-relay` to `resources` in `manifests/prow/kustomization.yaml`;
    - add an `images:` entry for `quay.io/3scale-sre/github-webhook-relay` with the digest;
-   - add `configmap.yaml` named `github-webhook-relay` (keys `queue-url`, `role-arn`,
-     `aws-region`) from the Terraform outputs `queue_url`, `forwarder_role_arn`.
+   - set `queue-url`, `role-arn` and `aws-region` in the `configMapGenerator` of
+     `manifests/prow/github-webhook-relay/kustomization.yaml` from the Terraform outputs
+     `queue_url`, `forwarder_role_arn`. The generated name carries a content hash, so a later
+     change of a value rolls the pod (the forwarder reads these once, at start).
    Review, merge; the existing Argo CD `prow` application syncs it.
 6. **Required checks.** After the workflows have reported on a PR, add the exact job names
    to `tide.context_options` for `3scale-sre/test-infra` in
@@ -138,7 +141,7 @@ Requires someone with `admin:org_hook` (the day-to-day token lacks it).
 4. Check *Recent deliveries* for **other repositories** in the organization (they now all
    flow through the relay) and look for non-2xx.
 5. Keep the old ingress and its blackbox probe during observation. Tekton's
-   `3scale-saas` webhook and ingress are untouched.
+   `3scale-saas` webhook and ingress are not part of this cutover (section 8).
 
 Observation checklist (record measured results): ordinary forwarder rollout (`oc rollout
 restart`), recovery of queued deliveries after a short consumer interruption (queue drains,
@@ -160,8 +163,8 @@ orgs/3scale-sre/hooks/<id>/deliveries/<delivery_id>/attempts`) or repeat the tri
 
 Do not delete the old Prow public ingress/probe (`manifests/prow/common/ingresses/prow-hook.yaml`,
 `probes/probe-hook.yaml`) during the initial cutover; remove them in a separate, later
-cleanup once the relay is accepted. The Tekton ingress stays until its own migration,
-so "no public ingress" is not yet true.
+cleanup once the relay is accepted. The Tekton ingress is removed on its own schedule
+(section 8).
 
 ## 7. Day-2
 
@@ -207,7 +210,62 @@ trigger.
 **Hook outage longer than ~5 minutes.** Messages that exhausted their receives are in the
 DLQ, not lost; decide per event whether to redrive.
 
-## 8. Known limits (by design)
+## 8. Tekton instance
+
+A second, independent instance of the same code and module carries the `3scale-saas`
+repository webhook (`pull_request` events only, `application/json`) to the Tekton
+EventListener `tkn-gh-webhook` in `3scale-pipelines` on `pro-base-rosa`. Nothing is shared
+with the Prow instance except the code, the image and the cluster's OIDC provider: own API,
+Lambda, queue and DLQ, secret, IAM role and forwarder, so a failure or change on one side
+does not reach the other.
+
+| Part | Where |
+|---|---|
+| AWS deployment (calling root, state, own module `ref=`) | `3scale-sre/platform` `terraform/aws/3scale-mgmt/pro-base-rosa/github-webhook-relay-tekton/` |
+| Forwarder workload (own image pin) | `3scale-sre/3scale-saas` `manifests/3scale-pipelines/overlays/pro-base/rosa/github-webhook-relay/` |
+| Listener it feeds | `3scale-saas` `manifests/3scale-pipelines/overlays/pro-base/rosa/eventlisteners/tkn-gh-webhook.yaml` |
+
+Differences from the Prow instance:
+
+- Route `POST /webhooks/tekton`; resources are named `pro-base-tekton-github-webhook-relay*`.
+- The forwarder runs in `3scale-pipelines` (identity
+  `system:serviceaccount:3scale-pipelines:github-webhook-relay`) with
+  `HOOK_URL=http://el-tkn-gh-webhook.3scale-pipelines.svc.cluster.local:8080`. The listener
+  serves `/`; the `/hooks` prefix existed only on the public ingress.
+- The HMAC is the one the listener's `github` interceptor already uses (Vault
+  `kubernetes/pro-base/rosa/3scale-saas/github/tekton-webhook`, property `secretToken`); the platform root copies it into Secrets
+  Manager.
+- No filtering at the edge: every `pull_request` delivery of the repository is queued, and the
+  listener's interceptors (`github`, then the `cel` filter on repository labels and
+  `action == labeled`) keep deciding what starts a PipelineRun. A delivery the listener accepts
+  and filters out is still a 2xx for the forwarder.
+- Replays are harmless: the promotion pipeline is a no-op when a promotion pull request
+  already exists.
+
+**Verify before touching the webhook** (throwaway fixtures only, never a real `ok-to-prod`
+payload): section 4 steps a, c and d apply with these substitutions: Deployment
+`github-webhook-relay` in `3scale-pipelines`, the Tekton secret, the Tekton endpoint, and, for
+b, `oc -n 3scale-pipelines port-forward svc/el-tkn-gh-webhook 18080:8080` (the listener has no
+`/hook`; the signature header is `X-Hub-Signature-256` over the body). Record what the listener
+answers to a valid, an invalid and a CEL-filtered delivery: the forwarder deletes a message only
+on 2xx, so a non-2xx answer to a filtered event would walk it into the DLQ.
+
+**Cutover.** Edit the existing repository webhook of `3scale-sre/3scale-saas` (payload URL
+only; secret, `application/json`, SSL verification and the `pull_request` subscription stay).
+Record the original URL first (`https://tkn-gh-webhook.mgmt.3sca.net/hooks`). The repository
+webhook can be edited with the repository-scoped token; no organization hook permission is
+needed. Check *Recent deliveries*, then run a controlled label test on a disposable pull
+request; never use a real production promotion to test transport.
+
+**Rollback.** Edit the webhook back to the recorded URL (the public ingress stays until the
+relay is accepted) and optionally scale the forwarder to 0 through its manifest. Do not replay
+the queue into the listener afterwards.
+
+**Day-2.** An image bump is two reviewed PRs: the digest pin in `3scale-saas` for Tekton and
+in `manifests/prow/kustomization.yaml` for Prow. A Lambda change is two `ref=` bumps and two
+applies, one per platform root.
+
+## 9. Known limits (by design)
 
 At-least-once, unordered delivery; duplicates and reordering are possible. No
 deduplication, no compression, no S3 overflow, no repository/event routing, single
