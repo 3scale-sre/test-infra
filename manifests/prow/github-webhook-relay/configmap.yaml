@@ -9,5 +9,5 @@ metadata:
   name: github-webhook-relay
 data:
   aws-region: us-east-1
-  queue-url: https://sqs.us-east-1.amazonaws.com/960371090670/pro-base-prow
-  role-arn: arn:aws:iam::960371090670:role/pro-base-prow-forwarder
+  queue-url: https://sqs.us-east-1.amazonaws.com/960371090670/pro-base-prow-github-webhook-relay
+  role-arn: arn:aws:iam::960371090670:role/pro-base-prow-github-webhook-relay-forwarder
