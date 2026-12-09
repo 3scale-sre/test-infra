@@ -231,7 +231,7 @@ Differences from the Prow instance:
   `HOOK_URL=http://el-tkn-gh-webhook.3scale-pipelines.svc.cluster.local:8080`. The listener
   serves `/`; the `/hooks` prefix existed only on the public ingress.
 - The HMAC is the one the listener's `github` interceptor already uses (Vault
-  `github/tekton-webhook`, property `secretToken`); the platform root copies it into Secrets
+  `kubernetes/pro-base/rosa/3scale-saas/github/tekton-webhook`, property `secretToken`); the platform root copies it into Secrets
   Manager.
 - No filtering at the edge: every `pull_request` delivery of the repository is queued, and the
   listener's interceptors (`github`, then the `cel` filter on repository labels and
