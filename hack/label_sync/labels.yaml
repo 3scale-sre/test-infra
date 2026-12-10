@@ -237,6 +237,11 @@ default:
       name: automated/stg-promotion
       target: prs
       addedBy: automation
+    - color: 0e8a16
+      description: pro-base image pin opened by the promotion workflow; Tide merges it once the pin-only check passes.
+      name: automated/pro-base-promotion
+      target: prs
+      addedBy: automation
 orgs:
   3scale-sre:
     labels:
