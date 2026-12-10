@@ -65,6 +65,11 @@ data:
       # Base-image bump pull requests are opened by the 3scale-robot PAT and carry this
       # label instead of lgtm/approved. They still have to pass the repository's build
       # and test contexts (see context_options below); /hold always wins.
+      #
+      # aws-cvpn-pki-manager joins through the shared base-inputs selector
+      # (3scale-sre/release-workflows#6): its bump changes only
+      # `.github/image-recipe.json`, which is a declared build input, so the required
+      # `test` and `build` contexts rebuild the image before Tide merges.
       - author: 3scale-robot
         labels:
         - automated/base-image-bump
@@ -77,6 +82,7 @@ data:
         - 3scale-sre/autossl
         - 3scale-sre/apicast-cloud-hosted
         - 3scale-sre/saas-twemproxy
+        - 3scale-sre/aws-cvpn-pki-manager
       # Release pull requests (version bump + catalog update) are opened by the
       # 3scale-robot PAT in saas-operator and marin3r. They carry this label instead
       # of lgtm/approved and are merged once the repository checks pass; /hold always
