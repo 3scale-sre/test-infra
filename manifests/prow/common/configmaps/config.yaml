@@ -114,6 +114,27 @@ data:
         - do-not-merge/invalid-owners-file
         repos:
         - 3scale-sre/3scale-saas
+      # aws-cvpn-pki-manager (ACPM) pro-base image pin pull requests. The promotion
+      # workflow in 3scale-sre/release-workflows opens them as 3scale-robot from the
+      # branch `deploy/pro-base/acpm` and labels them `automated/pro-base-promotion`.
+      # pro-base is not customer-facing, so there is no human gate; the label alone is
+      # NOT the safety condition. The `acpm-pin-only` check of 3scale-sre/platform
+      # (required in context_options below) fails when such a pull request changes
+      # anything but `manifests/overlays/pro-base/acpm/image.json`, so Tide only merges
+      # a verified pin-only diff. Only 3scale-sre/platform is listed: pro-saas and the
+      # 3scale-saas overlays are intentionally not covered. /hold always wins.
+      - author: 3scale-robot
+        labels:
+        - automated/pro-base-promotion
+        includedBranches:
+        - main
+        missingLabels:
+        - needs-rebase
+        - do-not-merge/hold
+        - do-not-merge/work-in-progress
+        - do-not-merge/invalid-owners-file
+        repos:
+        - 3scale-sre/platform
 
       # Contexts a pull request must pass before Tide merges it. Repositories not
       # listed here keep the default behaviour; no ProwJobs are configured in this
@@ -146,6 +167,23 @@ data:
                 - test
                 - test-e2e
                 - generated / check
+              # `acpm-pin-only` (.github/workflows/acpm-pin-only.yaml in platform) must run
+              # on every pull request without path filters: required contexts are per
+              # repository, not per Tide query, so a missing context would block all
+              # other platform pull requests. It passes unless the PR comes from
+              # `deploy/pro-base/acpm` or carries `automated/pro-base-promotion` and
+              # touches a path other than the ACPM pin file. skip-unknown-contexts is left
+              # at the default (false), as before: any other reported check must pass too.
+              platform:
+                required-contexts:
+                - acpm-pin-only
+              # Jobs `test` and `build` of .github/workflows/test.yaml (every pull request
+              # to main, no path filter). Default skip-unknown-contexts (false), which is
+              # what applied before this entry: any other reported check must pass too.
+              aws-cvpn-pki-manager:
+                required-contexts:
+                - test
+                - build
               saas-twemproxy:
                 required-contexts:
                 - presubmit/exporter

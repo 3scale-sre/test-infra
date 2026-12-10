@@ -29,6 +29,34 @@ before deploying the Tide requirement. Older open PRs may need rebasing or
 refreshing to emit the new check. The required contexts are configured in
 `manifests/prow/common/configmaps/config.yaml`.
 
+## Automated merge policies
+
+Besides the default `lgtm` + `approved` query, `manifests/prow/common/configmaps/config.yaml`
+has label-driven Tide queries for pull requests opened by `3scale-robot` (always blocked by
+`needs-rebase`, `do-not-merge/hold`, `do-not-merge/work-in-progress` and
+`do-not-merge/invalid-owners-file`): `automated/base-image-bump`, `automated/release` and
+`automated/stg-promotion` (`3scale-sre/3scale-saas`, base `main`).
+
+### aws-cvpn-pki-manager pro-base image pin
+
+A pull request merges without human approval only when all of these hold:
+
+- repository `3scale-sre/platform`, base branch `main`, author `3scale-robot`;
+- label `automated/pro-base-promotion` (created by label_sync);
+- the required check `acpm-pin-only` passed. It fails when a PR from `deploy/pro-base/acpm`
+  or labeled `automated/pro-base-promotion` changes any path other than
+  `manifests/overlays/pro-base/acpm/image.json`, so the label alone never merges a PR;
+- every other check reported on the PR passed (`skip-unknown-contexts` is the default `false`).
+
+pro-base is not customer-facing; rollback is the mitigation. `pro-saas` and the rest of
+`3scale-saas` are not covered and keep requiring human approval. `acpm-pin-only` is a
+per-repository requirement, so the platform workflow must run on every pull request
+(no path filter). `aws-cvpn-pki-manager` itself keeps the `lgtm` + `approved` query and now
+lists `test` and `build` as required contexts.
+
+Merging this configuration does not reload the running Tide; the ConfigMap has to be
+rolled out and Tide restarted or reloaded.
+
 ## GitHub webhook relay
 
 The organization-level Prow webhook can be delivered through an AWS-managed ingress
