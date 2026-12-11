@@ -167,6 +167,19 @@ data:
                 - test
                 - test-e2e
                 - generated / check
+              # The exporter moved to the shared release pipeline, so its checks
+              # are the Go controller ones plus the reusable generated-source check.
+              prometheus-exporter-operator:
+                required-contexts:
+                - Lint
+                - Unit tests
+                - e2e (kind + kuttl)
+                - generated / check
+              # Tooling repository: no ProwJobs, just its own workflows.
+              release-workflows:
+                required-contexts:
+                - behavior
+                - image-publication
               saas-operator:
                 required-contexts:
                 - lint
