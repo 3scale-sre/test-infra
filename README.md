@@ -19,10 +19,14 @@ and retire their stored copies under separately approved operational scope.
 
 ## Operator generated-source checks
 
-Tide requires the shared `generated / check` context for `marin3r` and
-`saas-operator`, alongside their lint, unit and e2e checks. The consumers pin the
-read-only reusable workflow in `3scale-sre/release-workflows`; its failure artifact
-contains a repair patch, not an automatic commit.
+Tide requires the shared `generated / check` context for `marin3r`,
+`saas-operator` and `prometheus-exporter-operator`, alongside their lint, unit and
+e2e checks. The consumers pin the read-only reusable workflow in
+`3scale-sre/release-workflows`; its failure artifact contains a repair patch, not an
+automatic commit.
+
+`release-workflows` is a tooling repository and requires only its own checks
+(`behavior`, `image-publication`).
 
 Roll out the consumer workflows and confirm that exact check name on their PRs
 before deploying the Tide requirement. Older open PRs may need rebasing or
