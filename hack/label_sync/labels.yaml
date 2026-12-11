@@ -233,6 +233,11 @@ default:
       target: prs
       addedBy: automation
     - color: 0e8a16
+      description: Delivery-image pins (pipeline Soyuz variants) updated by the scheduled poller; Tide merges it once the required checks pass.
+      name: automated/pipeline-image-bump
+      target: prs
+      addedBy: automation
+    - color: 0e8a16
       description: Staging deploy opened by the image updater for a component that merges without human approval.
       name: automated/stg-promotion
       target: prs
