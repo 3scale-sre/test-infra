@@ -83,6 +83,26 @@ data:
         - 3scale-sre/apicast-cloud-hosted
         - 3scale-sre/saas-twemproxy
         - 3scale-sre/aws-cvpn-pki-manager
+      # Delivery-image pin pull requests for the pipeline's own Soyuz images. The
+      # image pollers open them as 3scale-robot from `automated/soyuz-ci` and
+      # `automated/soyuz-toolbox`, labelled `automated/pipeline-image-bump`, and they
+      # change only the `soyuz-pins` ConfigMap in the pro-base delivery assembly.
+      # Pro-base is not customer-facing, the change takes effect on the next TaskRun
+      # rather than the run that opened the pull request, and /hold always wins.
+      # `promotion-behavior` runs on every pull request to main, so the mapping and
+      # the assembly still have to render before Tide merges.
+      - author: 3scale-robot
+        labels:
+        - automated/pipeline-image-bump
+        includedBranches:
+        - main
+        missingLabels:
+        - needs-rebase
+        - do-not-merge/hold
+        - do-not-merge/work-in-progress
+        - do-not-merge/invalid-owners-file
+        repos:
+        - 3scale-sre/3scale-saas
       # Release pull requests (version bump + catalog update) are opened by the
       # 3scale-robot PAT in saas-operator and marin3r. They carry this label instead
       # of lgtm/approved and are merged once the repository checks pass; /hold always
