@@ -185,7 +185,14 @@ data:
                 required-contexts:
                 - lint
                 - test
-                - test-e2e
+                # The single `test-e2e` job split into three matrix lanes in the
+                # repository workflow (3scale-sre/marin3r#325). They are listed
+                # separately because the job name is the context: keeping
+                # `test-e2e` here would require a context no job reports any
+                # more, which blocks every marin3r pull request.
+                - e2e-kustomize
+                - e2e-olm-selected
+                - e2e-olm-upgrade
                 - generated / check
               # The exporter moved to the shared release pipeline, so its checks
               # are the Go controller ones plus the reusable generated-source check.
