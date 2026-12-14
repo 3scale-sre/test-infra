@@ -42,6 +42,7 @@ spec:
             - "--github-token-path=/etc/github/token"
             - "--github-endpoint=http://ghproxy"
             - "--github-endpoint=https://api.github.com"
+            - "--cache-dir-base=/var/prow-cache"
           image: quay.io/prow/hook:kustomization-overlay
           imagePullPolicy: Always
           livenessProbe:
@@ -78,11 +79,11 @@ spec:
             timeoutSeconds: 600
           resources:
             limits:
-              cpu: 500m
-              memory: 96M
+              cpu: "2"
+              memory: 512Mi
             requests:
-              cpu: 5m
-              memory: 48M
+              cpu: 100m
+              memory: 128Mi
           volumeMounts:
             - mountPath: /etc/webhook
               name: hmac-token
@@ -96,6 +97,8 @@ spec:
             - mountPath: /etc/plugins
               name: plugins
               readOnly: true
+            - mountPath: /var/prow-cache
+              name: repo-cache
       serviceAccountName: hook
       terminationGracePeriodSeconds: 180
       volumes:
@@ -117,3 +120,6 @@ spec:
         - configMap:
             name: plugins
           name: plugins
+        - emptyDir:
+            sizeLimit: 1Gi
+          name: repo-cache
