@@ -16,8 +16,8 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 images:
   - name: quay.io/3scale-sre/github-webhook-relay
-    newTag: "relay-ci-14-d53872f4c2fe"
-    digest: "sha256:e09ffc11cdae39003747dd14ce9854cedb1aea3127bc66689bed5be389c9f7cb"
+    newTag: "relay-ci-19-8d44d12670a6"
+    digest: "sha256:1dc5a8866d6dacc4e6d15fa2625419ae13f60036e9c2d69c693f18e5c4a6744a"
 resources:
   - deployment.yaml
   - serviceaccount.yaml
