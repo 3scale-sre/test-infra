@@ -46,6 +46,13 @@ jobs:
     name: publish lambda artifact
     needs: image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Only used by the deployment steps below, which are gated on the role ARNs being
+      # configured; the artifact lane itself needs nothing beyond contents: read.
+      id-token: write
+    env:
+      AWS_REGION: us-east-1
     steps:
       - name: Check out the triggering commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,6 +102,23 @@ jobs:
             github-webhook-relay/dist/build.json
           retention-days: 90
           if-no-files-found: error
+
+      # Deployment is enabled per repository variable once both platform roots have applied
+      # the module that creates their deploy role; until then this job publishes the artifact
+      # only and Terraform keeps owning the code (the module ignores filename/source_code_hash).
+      - name: Deploy to the prow ingress function
+        if: vars.RELAY_LAMBDA_DEPLOY_ROLE_PROWL != ''
+        env:
+          FUNCTION: pro-base-prow-github-webhook-relay-ingress
+          ROLE: ${{ vars.RELAY_LAMBDA_DEPLOY_ROLE_PROWL }}
+        run: hack/deploy-ingress-code.sh
+
+      - name: Deploy to the tekton ingress function
+        if: vars.RELAY_LAMBDA_DEPLOY_ROLE_TEKTON != ''
+        env:
+          FUNCTION: pro-base-tekton-github-webhook-relay-ingress
+          ROLE: ${{ vars.RELAY_LAMBDA_DEPLOY_ROLE_TEKTON }}
+        run: hack/deploy-ingress-code.sh
 
       - name: Summary
         env:
