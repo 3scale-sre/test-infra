@@ -10,8 +10,9 @@ supplies an existing IAM OIDC provider; the module never creates one.
 ## Caller supplies
 
 - `aws` provider (>= 5.97) and Terraform >= 1.11.
-- `lambda_zip_path`: local path to the CI-built `bootstrap.zip` (artifact `lambda-<sha12>`,
-  checksum verified by the caller). Updates are detected through `source_code_hash`.
+- `lambda_zip_path`: local path to the CI-built `bootstrap.zip` (artifact
+  `lambda-<full commit SHA>`, checksum verified by the caller). Terraform creates the function
+  from it and, once a root carries this module's `ignore_changes`, stops tracking the code.
 - `oidc_provider_arn` / `oidc_issuer` of the cluster running the forwarder.
 
 ## Secret value
