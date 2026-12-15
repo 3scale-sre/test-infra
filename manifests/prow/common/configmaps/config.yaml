@@ -83,10 +83,10 @@ data:
         - 3scale-sre/apicast-cloud-hosted
         - 3scale-sre/saas-twemproxy
         - 3scale-sre/aws-cvpn-pki-manager
-      # Delivery-image pin pull requests for the pipeline's own Soyuz images. The
-      # image pollers open them as 3scale-robot from `automated/soyuz-ci` and
-      # `automated/soyuz-toolbox`, labelled `automated/pipeline-image-bump`, and they
-      # change only the `soyuz-pins` ConfigMap in the pro-base delivery assembly.
+      # Delivery-image pin pull requests written by the image pollers: the pipeline's own
+      # Soyuz images (3scale-saas, branches `automated/soyuz-ci`/`automated/soyuz-toolbox`)
+      # and the relay forwarder's `images:` entry in this repository
+      # (`automated/relay-image-prow`). They change one pin and nothing else.
       # Pro-base is not customer-facing, the change takes effect on the next TaskRun
       # rather than the run that opened the pull request, and /hold always wins.
       # `promotion-behavior` runs on every pull request to main, so the mapping and
@@ -103,6 +103,9 @@ data:
         - do-not-merge/invalid-owners-file
         repos:
         - 3scale-sre/3scale-saas
+        # The relay forwarder pin in this repository. The robot-authored check is what
+        # keeps this from auto-merging anything a human opens.
+        - 3scale-sre/test-infra
       # Release pull requests (version bump + catalog update) are opened by the
       # 3scale-robot PAT in saas-operator and marin3r. They carry this label instead
       # of lgtm/approved and are merged once the repository checks pass; /hold always

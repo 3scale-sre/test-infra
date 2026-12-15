@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "producer": "github-webhook-relay",
+  "source_paths": [
+    "github-webhook-relay",
+    ".github/workflows/image-release.yaml"
+  ],
+  "images": [
+    {
+      "variant": "relay",
+      "repository": "quay.io/3scale-sre/github-webhook-relay",
+      "context": "github-webhook-relay",
+      "dockerfile": "github-webhook-relay/Dockerfile",
+      "platforms": [
+        "linux/amd64"
+      ],
+      "build_args": {},
+      "base_inputs": {},
+      "checks": [
+        [
+          "hack/check-relay-image.sh"
+        ]
+      ],
+      "ownership": {
+        "runtime_profile": "scratch-static",
+        "owner": "team-sre",
+        "update_sources": [
+          "Go compiler and toolchain: the golang base image pinned by digest in github-webhook-relay/Dockerfile (Dependabot docker ecosystem)",
+          "Go modules: github-webhook-relay/go.mod and go.sum (Dependabot gomod)",
+          "Forwarder source: github-webhook-relay/{cmd,internal}, shared with the ingress Lambda ZIP"
+        ]
+      }
+    }
+  ],
+  "updates": []
+}

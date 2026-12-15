@@ -1,0 +1,37 @@
+# Publishes an immutable forwarder candidate for every merge to main that changes a build
+# input (see .github/image-recipe.json): `relay-ci-<run number>-<sha12>`.
+#
+# This is the only forwarder image publisher. Both forwarder Deployments (Prow, in this
+# repository, and Tekton, in 3scale-saas) are pinned by the delivery poller in 3scale-saas,
+# which rewrites one Kustomization `images:` entry per repository from the same candidate.
+#
+# Input sensitivity is what keeps that loop finite: a pin-only merge touches neither
+# `github-webhook-relay/**` nor this workflow, so it publishes nothing and the poller has no
+# next candidate to propose. An explicit dispatch forces a rebuild on purpose.
+#
+# Keep `uses:` and `implementation_ref` on the same full release-workflows SHA.
+name: image-release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    permissions:
+      contents: read
+    uses: 3scale-sre/release-workflows/.github/workflows/image-release.yaml@afd23e035004a9743410ba5785257ca699119abf
+    with:
+      implementation_ref: afd23e035004a9743410ba5785257ca699119abf
+      recipe: .github/image-recipe.json
+      source_sha: ${{ github.sha }}
+      change_base_sha: ${{ github.event.before || '' }}
+      force_rebuild: ${{ github.event_name == 'workflow_dispatch' }}
+    secrets:
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}

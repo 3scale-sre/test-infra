@@ -27,6 +27,20 @@ resource "aws_lambda_function" "ingress" {
 
   tags = var.tags
 
+  # Slice 2 of the relay lane: the publish workflow deploys the ZIP straight to the two
+  # ingress functions through GitHub OIDC, so Terraform stops owning the code. It keeps
+  # owning runtime/architecture, environment, role and IAM, secrets and the queues, and it
+  # still creates and deletes the function.
+  #
+  # This has no effect until a calling root re-pins the module to a commit that contains it:
+  # both roots (platform: github-webhook-relay-prow, github-webhook-relay-tekton) pin an
+  # immutable commit, so merging this alone changes nothing. A real bootstrap.zip must stay
+  # available for creation — ignore_changes does not stop evaluation of
+  # filebase64sha256(var.lambda_zip_path).
+  lifecycle {
+    ignore_changes = [filename, source_code_hash]
+  }
+
   depends_on = [aws_cloudwatch_log_group.lambda, aws_iam_role_policy.lambda]
 }
 
