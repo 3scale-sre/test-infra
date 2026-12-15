@@ -141,3 +141,31 @@ variable "dlq_max_receive_count" {
   type        = number
   default     = 5
 }
+
+variable "github_oidc_provider_arn" {
+  description = <<-EOT
+    ARN of the account's GitHub Actions OIDC provider
+    (https://token.actions.githubusercontent.com). Leave null to look up the existing
+    provider by URL; the module never creates it, because both calling roots would race for
+    the same provider.
+  EOT
+  type        = string
+  default     = null
+}
+
+variable "github_repository" {
+  description = "GitHub repository allowed to deploy the ingress code, as owner/name."
+  type        = string
+  default     = "3scale-sre/test-infra"
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))
+    error_message = "github_repository must be owner/name."
+  }
+}
+
+variable "github_branch" {
+  description = "Branch of that repository whose workflow may assume the deploy role."
+  type        = string
+  default     = "main"
+}

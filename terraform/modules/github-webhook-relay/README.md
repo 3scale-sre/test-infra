@@ -47,6 +47,21 @@ The Lambda reads it on every invocation.
 | `queue_receive_wait_time_seconds` | `20` | Source queue long-poll wait |
 | `dlq_message_retention_seconds` | `1209600` | DLQ retention (14 days) |
 | `dlq_max_receive_count` | `5` | Receives before moving to the DLQ |
+| `github_oidc_provider_arn` | `null` | Account's GitHub Actions OIDC provider; looked up by URL when null |
+| `github_repository` | `3scale-sre/test-infra` | Repository allowed to deploy the ingress code |
+| `github_branch` | `main` | Branch whose workflow may assume the deploy role |
+
+## GitHub deployment identity
+
+The module creates one extra role for the publish workflow, separate from the forwarder's
+service-account role: it is federated to `token.actions.githubusercontent.com`, trusted only
+for `repo:<github_repository>:ref:refs/heads/<github_branch>` with audience
+`sts.amazonaws.com`, and may call `lambda:UpdateFunctionCode` and
+`lambda:GetFunctionConfiguration` on this module's ingress function and nothing else. It needs
+no `iam:PassRole`, no configuration updates and no access to state, queues or secrets.
+
+The provider itself is never created here — two calling roots would race for the same URL —
+so it is looked up by `url` unless `github_oidc_provider_arn` is passed in.
 
 ## Outputs
 
@@ -57,6 +72,7 @@ The Lambda reads it on every invocation.
 | `dlq_url` / `dlq_arn` | Dead-letter queue |
 | `secret_arn` | Webhook secret (no value) |
 | `forwarder_role_arn` | Role for the forwarder's `AWS_ROLE_ARN` |
+| `lambda_deploy_role_arn` | Role the publish workflow assumes to deploy the ingress code (GitHub OIDC) |
 
 ## Tests
 
