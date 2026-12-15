@@ -8,14 +8,20 @@
 # and its sibling is still attempted — the two deployments are independent, and a partial
 # update is repaired by re-running this job.
 set -euo pipefail
-# This script handles temporary AWS credentials in a public repository: never trace it, and
-# register every credential with the runner's mask so an accidental echo in a later command
-# cannot print it.
+# This script handles temporary AWS credentials in a public repository, so no credential is
+# ever written to the log stream: the STS credentials go to a 0700 file that the AWS CLI reads
+# (AWS_SHARED_CREDENTIALS_FILE) and are never placed in a command line, an environment
+# variable a child could dump, or a `::add-mask::` command. The OIDC token stays in a shell
+# variable and is only passed to `aws sts`.
 set +x
-mask() {
-	# The value is not echoed by the runner; it is added to the log's mask list.
-	printf '::add-mask::%s\n' "$1" >&2
-}
+
+cred_dir=$(mktemp -d "${RUNNER_TEMP:-/tmp}/relay-creds.XXXXXX")
+chmod 700 "${cred_dir}"
+cred_file="${cred_dir}/credentials"
+# Remove the credentials even when the script fails.
+trap 'rm -rf "${cred_dir}"' EXIT
+export AWS_SHARED_CREDENTIALS_FILE="${cred_file}"
+export AWS_CONFIG_FILE=/dev/null
 
 : "${FUNCTION:?FUNCTION is required}"
 : "${ROLE:?ROLE is required}"
@@ -31,20 +37,19 @@ token=$(curl -fsS --retry 3 -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST
   "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" 2>/dev/null | jq -r .value) \
   || { echo "could not obtain a GitHub OIDC token" >&2; exit 1; }
 test -n "${token}" && [ "${token}" != "null" ] || { echo "empty GitHub OIDC token" >&2; exit 1; }
-mask "${token}"
 
 creds=$(aws sts assume-role-with-web-identity --role-arn "${ROLE}" \
   --role-session-name "relay-${GITHUB_RUN_ID}" --web-identity-token "${token}" \
   --duration-seconds 900 --query Credentials --output json) \
   || { echo "could not assume ${ROLE}" >&2; exit 1; }
-AWS_ACCESS_KEY_ID=$(jq -r .AccessKeyId <<<"${creds}")
-AWS_SECRET_ACCESS_KEY=$(jq -r .SecretAccessKey <<<"${creds}")
-AWS_SESSION_TOKEN=$(jq -r .SessionToken <<<"${creds}")
-mask "${AWS_ACCESS_KEY_ID}"
-mask "${AWS_SECRET_ACCESS_KEY}"
-mask "${AWS_SESSION_TOKEN}"
-unset creds token
-export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+unset token
+# Written with umask 077 into the 0700 directory, then only referenced by path.
+(
+	umask 077
+	jq -r '.Credentials | "[default]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
+		<<<"${creds}" > "${cred_file}"
+)
+unset creds
 
 current=$(aws lambda get-function-configuration --function-name "${FUNCTION}" \
   --region "${AWS_REGION}" --query CodeSha256 --output text)
