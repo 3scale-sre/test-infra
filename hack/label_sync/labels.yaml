@@ -277,6 +277,29 @@ orgs:
         previously:
           - name: layer/system
 repos:
+  3scale-sre/basereconciler:
+    labels:
+      # Release
+      - color: 0e8a16
+        description: Tags the next patch release when merged; also what a merge with no release label gets.
+        name: release/patch
+        target: prs
+        addedBy: anyone
+      - color: fbca04
+        description: Tags the next minor release when merged, which is a breaking change while the module is still v0.x.
+        name: release/minor
+        target: prs
+        addedBy: anyone
+      - color: b60205
+        description: Tags the next major release when merged.
+        name: release/major
+        target: prs
+        addedBy: anyone
+      - color: ededed
+        description: Merges without tagging a release; use for docs-only or CI-only changes.
+        name: release/skip
+        target: prs
+        addedBy: anyone
   3scale-sre/marin3r:
     labels:
       # Test

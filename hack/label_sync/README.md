@@ -15,6 +15,7 @@
 - [Labels that apply to 3scale-sre/3scale-saas, for both issues and PRs](#labels-that-apply-to-3scale-sre3scale-saas-for-both-issues-and-prs)
 - [Labels that apply to 3scale-sre/3scale-saas, only for PRs](#labels-that-apply-to-3scale-sre3scale-saas-only-for-prs)
 - [Labels that apply to 3scale-sre/3scale-saas-dev, for both issues and PRs](#labels-that-apply-to-3scale-sre3scale-saas-dev-for-both-issues-and-prs)
+- [Labels that apply to 3scale-sre/basereconciler, only for PRs](#labels-that-apply-to-3scale-srebasereconciler-only-for-prs)
 - [Labels that apply to 3scale-sre/marin3r, only for PRs](#labels-that-apply-to-3scale-sremarin3r-only-for-prs)
 - [Labels that apply to 3scale-sre/platform, for both issues and PRs](#labels-that-apply-to-3scale-sreplatform-for-both-issues-and-prs)
 
@@ -159,6 +160,15 @@ That list is available in the `label` configuration section inside the
 | ---- | ----------- | -------- | ----------- |
 | <a id="env/dev-eng" href="#env/dev-eng">`env/dev-eng`</a> | Categorizes issue or PR as related to the dev-env environment.| anyone | |
 | <a id="kind/deploy" href="#kind/deploy">`kind/deploy`</a> | Categorizes issue or PR as related to a deploy.| anyone | |
+
+## Labels that apply to 3scale-sre/basereconciler, only for PRs
+
+| Name | Description | Added By | Prow Plugin |
+| ---- | ----------- | -------- | ----------- |
+| <a id="release/major" href="#release/major">`release/major`</a> | Tags the next major release when merged.| anyone | |
+| <a id="release/minor" href="#release/minor">`release/minor`</a> | Tags the next minor release when merged, which is a breaking change while the module is still v0.x.| anyone | |
+| <a id="release/patch" href="#release/patch">`release/patch`</a> | Tags the next patch release when merged; also what a merge with no release label gets.| anyone | |
+| <a id="release/skip" href="#release/skip">`release/skip`</a> | Merges without tagging a release; use for docs-only or CI-only changes.| anyone | |
 
 ## Labels that apply to 3scale-sre/marin3r, only for PRs
 
