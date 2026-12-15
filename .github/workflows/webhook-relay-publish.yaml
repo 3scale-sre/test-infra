@@ -103,21 +103,21 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      # Deployment is enabled per repository variable once both platform roots have applied
-      # the module that creates their deploy role; until then this job publishes the artifact
-      # only and Terraform keeps owning the code (the module ignores filename/source_code_hash).
+      # Each deployment is enabled by its own secret, which the platform stack creates once
+      # the corresponding root has applied the module that creates the deploy role. Secrets
+      # cannot be referenced in `if:`, so the script itself exits early when the role is
+      # empty — until then this job publishes the artifact only and Terraform keeps owning the
+      # code (the module ignores filename/source_code_hash).
       - name: Deploy to the prow ingress function
-        if: vars.RELAY_LAMBDA_DEPLOY_ROLE_PROWL != ''
         env:
           FUNCTION: pro-base-prow-github-webhook-relay-ingress
-          ROLE: ${{ vars.RELAY_LAMBDA_DEPLOY_ROLE_PROWL }}
+          ROLE: ${{ secrets.RELAY_LAMBDA_DEPLOY_ROLE_PROWL }}
         run: hack/deploy-ingress-code.sh
 
       - name: Deploy to the tekton ingress function
-        if: vars.RELAY_LAMBDA_DEPLOY_ROLE_TEKTON != ''
         env:
           FUNCTION: pro-base-tekton-github-webhook-relay-ingress
-          ROLE: ${{ vars.RELAY_LAMBDA_DEPLOY_ROLE_TEKTON }}
+          ROLE: ${{ secrets.RELAY_LAMBDA_DEPLOY_ROLE_TEKTON }}
         run: hack/deploy-ingress-code.sh
 
       - name: Summary

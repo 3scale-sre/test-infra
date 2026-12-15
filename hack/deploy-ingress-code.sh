@@ -24,8 +24,13 @@ export AWS_SHARED_CREDENTIALS_FILE="${cred_file}"
 export AWS_CONFIG_FILE=/dev/null
 
 : "${FUNCTION:?FUNCTION is required}"
-: "${ROLE:?ROLE is required}"
 : "${AWS_REGION:?AWS_REGION is required}"
+if [ -z "${ROLE:-}" ]; then
+	# The secret exists only after the owning platform root has applied the module that
+	# creates the deploy role; until then Terraform owns the ingress code.
+	echo "${FUNCTION}: no deploy role configured; skipping"
+	exit 0
+fi
 
 zip=github-webhook-relay/dist/bootstrap.zip
 build=github-webhook-relay/dist/build.json
