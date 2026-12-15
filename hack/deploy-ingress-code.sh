@@ -43,6 +43,7 @@ token=$(curl -fsS --retry 3 -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST
   || { echo "could not obtain a GitHub OIDC token" >&2; exit 1; }
 test -n "${token}" && [ "${token}" != "null" ] || { echo "empty GitHub OIDC token" >&2; exit 1; }
 
+# `--query Credentials` yields the credentials object itself, not an object wrapping it.
 creds=$(aws sts assume-role-with-web-identity --role-arn "${ROLE}" \
   --role-session-name "relay-${GITHUB_RUN_ID}" --web-identity-token "${token}" \
   --duration-seconds 900 --query Credentials --output json) \
@@ -51,10 +52,16 @@ unset token
 # Written with umask 077 into the 0700 directory, then only referenced by path.
 (
 	umask 077
-	jq -r '.Credentials | "[default]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
+	jq -r '"[default]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
 		<<<"${creds}" > "${cred_file}"
 )
 unset creds
+# Fail here rather than sending an incomplete identity to the API.
+if grep -qE '= (null)?$' "${cred_file}"; then
+	echo "assumed-role credentials are incomplete" >&2
+	exit 1
+fi
+echo "${FUNCTION}: assuming $(aws sts get-caller-identity --query Arn --output text) in ${AWS_REGION}"
 
 current=$(aws lambda get-function-configuration --function-name "${FUNCTION}" \
   --region "${AWS_REGION}" --query CodeSha256 --output text)
