@@ -32,3 +32,8 @@ output "forwarder_role_arn" {
   description = "ARN of the IAM role assumed by the forwarder via web identity."
   value       = aws_iam_role.forwarder.arn
 }
+
+output "lambda_deploy_role_arn" {
+  description = "Role the publish workflow assumes to deploy the ingress code (GitHub OIDC)."
+  value       = aws_iam_role.github_lambda_deploy.arn
+}
