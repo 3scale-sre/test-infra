@@ -106,6 +106,12 @@ data:
         # The relay forwarder pin in this repository. The robot-authored check is what
         # keeps this from auto-merging anything a human opens.
         - 3scale-sre/test-infra
+        # The third-party image pins (grafana sidecar, argocd policy-generator base, kibana
+        # oauth2-proxy, the three RHACS python-311 jobs). `platform-pins-only` is required below
+        # and fails when such a pull request touches anything but a declared pin file, so Tide
+        # only merges a verified pin-only diff. A bad rollout of these bases is not
+        # service-affecting and the alerts cover it.
+        - 3scale-sre/platform
       # Release pull requests (version bump + catalog update) are opened by the
       # 3scale-robot PAT in saas-operator and marin3r. They carry this label instead
       # of lgtm/approved and are merged once the repository checks pass; /hold always
@@ -225,7 +231,9 @@ data:
               # at the default (false), as before: any other reported check must pass too.
               platform:
                 required-contexts:
-                - acpm-pin-only
+                # One guard covers every automated pin path, ACPM included
+                # (platform#1783); the acpm-pin-only context is retired.
+                - platform-pins-only
               # Jobs `test` and `build` of .github/workflows/test.yaml (every pull request
               # to main, no path filter). Default skip-unknown-contexts (false), which is
               # what applied before this entry: any other reported check must pass too.
