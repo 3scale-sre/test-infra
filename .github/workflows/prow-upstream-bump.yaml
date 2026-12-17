@@ -7,9 +7,9 @@
 # current until it merges. See hack/prow-upstream-bump/prow_upstream_bump.py for what is and is
 # not covered.
 #
-# The pull request is deliberately NOT auto-merged: it is authored by 3scale-robot but carries no
-# `automated/*` label, so Tide needs lgtm + approved. Its acceptance is the stack coming up healthy
-# after Argo CD syncs the prow application, which the pull request body lists.
+# The pull request is authored by 3scale-robot and labelled `automated/pipeline-image-bump`, the
+# label Tide's test-infra query merges unattended once the required checks pass. Rollback is a
+# revert pull request, merged with admin rights if Tide itself is down.
 #
 # BUMP_TOKEN is the 3scale-robot credential, not GITHUB_TOKEN: a pull request opened with
 # GITHUB_TOKEN does not trigger the required checks.

@@ -7,9 +7,13 @@ of that build. The nine components run as one suite and are bumped together, so 
 build that exists for *every* pinned component wins; a build still being published is skipped,
 never half applied. The result is a single pull request on a rolling branch.
 
-Not covered, on purpose: label_sync (upstream stopped publishing it with Prow builds), the
-decoration utility images in config.yaml, and the vendored ProwJob CRD. The CRD is only checked:
-a build that changes it opens a draft pull request that says so.
+The pull request carries `automated/pipeline-image-bump`, which Tide merges unattended for
+robot-authored pull requests in this repository once the required checks pass. Rollback is a revert
+pull request (admin merge if Tide itself is down).
+
+Not covered, on purpose: label_sync (upstream stopped publishing it with Prow builds) and the
+decoration utility images in config.yaml. ProwJobs are not used here, so the vendored ProwJob CRD
+is not tracked either.
 
 Needs skopeo and, outside --dry-run, git plus a gh credential that may push and open pull requests.
 """
@@ -27,7 +31,7 @@ from pathlib import Path
 REGISTRY = "us-docker.pkg.dev/k8s-infra-prow/images"
 KUSTOMIZATION = "manifests/prow/kustomization.yaml"
 UPSTREAM = "kubernetes-sigs/prow"
-CRD_PATH = "config/prow/cluster/prowjob-crd/prowjob_customresourcedefinition.yaml"
+LABEL = "automated/pipeline-image-bump"
 DEPLOY_PREFIX = "config/prow/cluster/"
 TAG = re.compile(r"^v(\d{8})-([0-9a-f]{7,12})$")
 ENTRY = re.compile(
@@ -105,7 +109,7 @@ def compare(old_tag, new_tag):
     """Upstream commits and deployment-relevant files between the two builds, for the reviewer."""
     old, new = (TAG.match(t).group(2) for t in (old_tag, new_tag))
     info = {"url": f"https://github.com/{UPSTREAM}/compare/{old}...{new}", "commits": None,
-            "deploy_files": [], "crd_changed": None}
+            "deploy_files": []}
     try:
         data = json.loads(sh("gh", "api", f"repos/{UPSTREAM}/compare/{old}...{new}"))
     except subprocess.CalledProcessError as error:
@@ -114,8 +118,6 @@ def compare(old_tag, new_tag):
     info["commits"] = data["total_commits"]
     files = [f["filename"] for f in data.get("files", [])]
     info["deploy_files"] = [f for f in files if f.startswith(DEPLOY_PREFIX)]
-    # The compare API lists at most 300 files: a full list cannot prove the CRD is unchanged.
-    info["crd_changed"] = True if CRD_PATH in files else (None if len(files) >= 300 else False)
     return info
 
 
@@ -137,8 +139,8 @@ def body(pins, new_tag, digests, info, old_tag):
         "| Component | Digest |", "| --- | --- |",
         *(f"| `{p['component']}` | `{p['digest'][:19]}…` → `{digests[p['component']][:19]}…` |" for p in pins),
         "",
-        "Not moved: `label_sync` (no longer published with Prow builds), the decoration utility images in "
-        "`manifests/prow/common/configmaps/config.yaml`, and the vendored ProwJob CRD.",
+        "Not moved: `label_sync` (no longer published with Prow builds) and the decoration utility images in "
+        "`manifests/prow/common/configmaps/config.yaml`.",
         "",
         f"Upstream comparison: {info['url']}"
         + (f" ({info['commits']} commits)" if info["commits"] is not None else
@@ -147,19 +149,14 @@ def body(pins, new_tag, digests, info, old_tag):
     if info["deploy_files"]:
         lines += ["", "Upstream reference-deployment files that changed (`config/prow/cluster/`), check them against "
                   "`manifests/prow/`:", *(f"- `{f}`" for f in info["deploy_files"])]
-    if info["crd_changed"] is True:
-        lines += ["", "**The upstream ProwJob CRD changed in this range.** `manifests/prow/common/crds/prowjobs.yaml` "
-                  "is a vendored copy and is not touched by this pull request: refresh it before merging."]
-    elif info["crd_changed"] is None:
-        lines += ["", "**Could not establish whether the upstream ProwJob CRD changed** (comparison unavailable or "
-                  "truncated). Check it before merging."]
     lines += [
         "", "Acceptance is the stack coming up healthy after Argo CD syncs `prow`, not a unit test:",
         "- `hook`, `tide`, `deck`, `crier`, `sinker`, `horologium`, `prow-controller-manager`, "
         "`status-reconciler`, `ghproxy` Ready, no restart loops;",
         "- a webhook delivered through the relay reaches `hook` (a comment on any 3scale-sre PR is acknowledged);",
-        "- `tide` syncs its pools without errors, and the next `echo-test` periodic ProwJob succeeds.",
-        "", "Rollback: revert this commit (it only changes image tags and digests).",
+        "- `tide` syncs its pools without errors.",
+        "", f"Merges unattended (`{LABEL}`) once the checks pass; `/hold` stops it.",
+        "Rollback: a revert pull request (it only changes image tags and digests), merged with admin rights if Tide is down.",
         "", "Opened by `.github/workflows/prow-upstream-bump.yaml`; superseded in place when a newer build appears.",
         "", "/kind cleanup",
     ]
@@ -217,15 +214,14 @@ def main():
     sh(*git, "commit", "-m", f"{title}\n\n{message}")
     sh(*git, "push", "--force", "origin", f"{args.branch}:{args.branch}")
     existing = json.loads(sh("gh", "pr", "list", "--head", args.branch, "--base", args.base_branch,
-                             "--state", "open", "--json", "number,isDraft"))
+                             "--state", "open", "--json", "number"))
     if existing:
         number = str(existing[0]["number"])
-        sh("gh", "pr", "edit", number, "--title", title, "--body", message)
+        sh("gh", "pr", "edit", number, "--title", title, "--body", message, "--add-label", LABEL)
         print(f"updated pull request #{number}")
     else:
-        flags = ["--draft"] if info["crd_changed"] is not False else []
         url = sh("gh", "pr", "create", "--base", args.base_branch, "--head", args.branch,
-                 "--title", title, "--body", message, *flags).strip()
+                 "--title", title, "--body", message, "--label", LABEL).strip()
         print(f"opened {url}")
 
 

@@ -71,14 +71,14 @@ The `prow-upstream-bump` workflow (Mondays 05:41 UTC, or `workflow_dispatch`) pi
 branch `automated/prow-upstream-bump`, current until it merges. Details and the limits of what it covers are in
 [`hack/prow-upstream-bump/prow_upstream_bump.py`](hack/prow-upstream-bump/prow_upstream_bump.py).
 
-- The pull request is authored by `3scale-robot` with `BUMP_TOKEN` but carries no `automated/*` label, so Tide
-  requires `lgtm` + `approved`. Acceptance is the stack healthy after Argo CD syncs `prow` (its body lists the
-  checks), not a unit test. Rollback is reverting the commit.
-- It opens as a draft, and says why, when the upstream ProwJob CRD changed in the range:
-  `manifests/prow/common/crds/prowjobs.yaml` is a vendored copy and is never rewritten by the workflow.
+- The pull request is authored by `3scale-robot` with `BUMP_TOKEN` and labelled `automated/pipeline-image-bump`,
+  so Tide merges it unattended once the required checks pass (`/hold` stops it). Acceptance is the stack healthy
+  after Argo CD syncs `prow` (its body lists the checks). Rollback is a revert pull request, merged with admin
+  rights if Tide is down.
 - Not covered: `label_sync` (upstream stopped publishing it with Prow builds; it now lives in
   `kubernetes/test-infra` and is pinned by digest in `manifests/prow/label-sync/task.yaml`) and the decoration
-  utility images in `manifests/prow/common/configmaps/config.yaml`.
+  utility images in `manifests/prow/common/configmaps/config.yaml`. ProwJobs are not used, so the vendored
+  ProwJob CRD is not tracked.
 - Dry run: `python3 hack/prow-upstream-bump/prow_upstream_bump.py --dry-run` (needs `skopeo` and `gh`).
 
 ## GitHub webhook relay
