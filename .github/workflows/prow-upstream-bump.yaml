@@ -1,0 +1,78 @@
+# Follows upstream Prow (kubernetes-sigs/prow) with one pull request.
+#
+# manifests/prow/kustomization.yaml pins nine components (crier, deck, ghproxy, hook, horologium,
+# prow-controller-manager, sinker, status-reconciler, tide) to one upstream build each, by tag and
+# digest. They are a suite: this workflow moves them all to the newest build that exists for every
+# component (the decoration utility images follow the same build; label_sync follows its own newest
+# staging build), on the rolling branch automated/prow-upstream-bump, and keeps that pull request
+# current until it merges. See hack/prow-upstream-bump/prow_upstream_bump.py for what is and is
+# not covered.
+#
+# The pull request is authored by 3scale-robot and labelled `automated/pipeline-image-bump`, the
+# label Tide's test-infra query merges unattended once the required checks pass. Rollback is a
+# revert pull request, merged with admin rights if Tide itself is down.
+#
+# BUMP_TOKEN is the 3scale-robot credential, not GITHUB_TOKEN: a pull request opened with
+# GITHUB_TOKEN does not trigger the required checks.
+name: prow-upstream-bump
+
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      build_tag:
+        description: "Upstream build tag to use instead of the newest complete one (v<YYYYMMDD>-<sha>)"
+        required: false
+        type: string
+      dry_run:
+        description: "Resolve and report only; no branch, commit or pull request"
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prow-upstream-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GIT_AUTHOR_NAME: 3scale-robot
+      GIT_AUTHOR_EMAIL: 3scale-operations@redhat.com
+      GIT_COMMITTER_NAME: 3scale-robot
+      GIT_COMMITTER_EMAIL: 3scale-operations@redhat.com
+      GH_TOKEN: ${{ secrets.BUMP_TOKEN }}
+    steps:
+      - name: Require the default branch
+        run: test "${GITHUB_REF}" = refs/heads/main
+
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.BUMP_TOKEN }}
+          ref: main
+          fetch-depth: 0
+
+      - name: Verify the robot credential
+        run: test "$(gh api user --jq .login)" = 3scale-robot
+
+      - name: Install skopeo
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq skopeo
+
+      - name: Bump the Prow suite
+        env:
+          BUILD_TAG: ${{ inputs.build_tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "${BUILD_TAG}" ]; then args+=(--build-tag "${BUILD_TAG}"); fi
+          if [ "${DRY_RUN}" = true ]; then args+=(--dry-run); fi
+          python3 hack/prow-upstream-bump/prow_upstream_bump.py "${args[@]}"
