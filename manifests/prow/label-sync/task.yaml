@@ -22,7 +22,10 @@ spec:
   steps:
     # The image is pinned here rather than in the images: block of the parent
     # kustomization because kustomize only rewrites known pod spec paths, not Tekton
-    # steps, and upstream publishes label_sync as :latest only.
+    # steps. Upstream no longer builds label_sync with Prow; this is the newest build
+    # from kubernetes/test-infra (staging registry, accepted because it only runs from
+    # a CronJob). The prow-upstream-bump workflow rewrites the next line; do not edit it
+    # by hand.
     - name: sync
       image: gcr.io/k8s-prow/label_sync@sha256:d06cc8e815f25d6f0122c8b300138caa73fc03c64094fba658836faadb4fc1d9
       args:

@@ -67,7 +67,7 @@ rolled out and Tide restarted or reloaded.
 `horologium`, `prow-controller-manager`, `sinker`, `status-reconciler`, `tide`) from
 `us-docker.pkg.dev/k8s-infra-prow/images`, each by tag and digest. They run as one suite and move together.
 The `prow-upstream-bump` workflow (Mondays 05:41 UTC, or `workflow_dispatch`) picks the newest
-`v<date>-<sha>` build that exists for every component and keeps one pull request,
+`v<date>-<sha>` build that exists for every component (suite and utility images) and keeps one pull request,
 branch `automated/prow-upstream-bump`, current until it merges. Details and the limits of what it covers are in
 [`hack/prow-upstream-bump/prow_upstream_bump.py`](hack/prow-upstream-bump/prow_upstream_bump.py).
 
@@ -75,9 +75,11 @@ branch `automated/prow-upstream-bump`, current until it merges. Details and the 
   so Tide merges it unattended once the required checks pass (`/hold` stops it). Acceptance is the stack healthy
   after Argo CD syncs `prow` (its body lists the checks). Rollback is a revert pull request, merged with admin
   rights if Tide is down.
-- Not covered: `label_sync` (upstream stopped publishing it with Prow builds; it now lives in
-  `kubernetes/test-infra` and is pinned by digest in `manifests/prow/label-sync/task.yaml`) and the decoration
-  utility images in `manifests/prow/common/configmaps/config.yaml`. ProwJobs are not used, so the vendored
+- The same pull request moves the decoration utility images (`clonerefs`, `entrypoint`, `initupload`, `sidecar`
+  in `manifests/prow/common/configmaps/config.yaml`) to the suite's build tag in the same registry (upstream's
+  own starter configmaps lag behind), and `label_sync` in `manifests/prow/label-sync/task.yaml` to the newest
+  `gcr.io/k8s-staging-test-infra/label_sync` build, by digest. Upstream no longer builds `label_sync` with Prow;
+  a staging registry is accepted because it only runs from a CronJob. ProwJobs are not used, so the vendored
   ProwJob CRD is not tracked.
 - Dry run: `python3 hack/prow-upstream-bump/prow_upstream_bump.py --dry-run` (needs `skopeo` and `gh`).
 

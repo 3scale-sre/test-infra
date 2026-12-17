@@ -3,7 +3,8 @@
 # manifests/prow/kustomization.yaml pins nine components (crier, deck, ghproxy, hook, horologium,
 # prow-controller-manager, sinker, status-reconciler, tide) to one upstream build each, by tag and
 # digest. They are a suite: this workflow moves them all to the newest build that exists for every
-# component, on the rolling branch automated/prow-upstream-bump, and keeps that pull request
+# component (the decoration utility images follow the same build; label_sync follows its own newest
+# staging build), on the rolling branch automated/prow-upstream-bump, and keeps that pull request
 # current until it merges. See hack/prow-upstream-bump/prow_upstream_bump.py for what is and is
 # not covered.
 #
