@@ -61,6 +61,26 @@ lists `test` and `build` as required contexts.
 Merging this configuration does not reload the running Tide; the ConfigMap has to be
 rolled out and Tide restarted or reloaded.
 
+## Upstream Prow releases
+
+`manifests/prow/kustomization.yaml` pins nine upstream components (`crier`, `deck`, `ghproxy`, `hook`,
+`horologium`, `prow-controller-manager`, `sinker`, `status-reconciler`, `tide`) from
+`us-docker.pkg.dev/k8s-infra-prow/images`, each by tag and digest. They run as one suite and move together.
+The `prow-upstream-bump` workflow (Mondays 05:41 UTC, or `workflow_dispatch`) picks the newest
+`v<date>-<sha>` build that exists for every component and keeps one pull request,
+branch `automated/prow-upstream-bump`, current until it merges. Details and the limits of what it covers are in
+[`hack/prow-upstream-bump/prow_upstream_bump.py`](hack/prow-upstream-bump/prow_upstream_bump.py).
+
+- The pull request is authored by `3scale-robot` with `BUMP_TOKEN` but carries no `automated/*` label, so Tide
+  requires `lgtm` + `approved`. Acceptance is the stack healthy after Argo CD syncs `prow` (its body lists the
+  checks), not a unit test. Rollback is reverting the commit.
+- It opens as a draft, and says why, when the upstream ProwJob CRD changed in the range:
+  `manifests/prow/common/crds/prowjobs.yaml` is a vendored copy and is never rewritten by the workflow.
+- Not covered: `label_sync` (upstream stopped publishing it with Prow builds; it now lives in
+  `kubernetes/test-infra` and is pinned by digest in `manifests/prow/label-sync/task.yaml`) and the decoration
+  utility images in `manifests/prow/common/configmaps/config.yaml`.
+- Dry run: `python3 hack/prow-upstream-bump/prow_upstream_bump.py --dry-run` (needs `skopeo` and `gh`).
+
 ## GitHub webhook relay
 
 The organization-level Prow webhook can be delivered through an AWS-managed ingress
