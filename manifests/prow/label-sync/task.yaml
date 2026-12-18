@@ -27,7 +27,7 @@ spec:
     # a CronJob). The prow-upstream-bump workflow rewrites the next line; do not edit it
     # by hand.
     - name: sync
-      image: gcr.io/k8s-prow/label_sync@sha256:d06cc8e815f25d6f0122c8b300138caa73fc03c64094fba658836faadb4fc1d9
+      image: gcr.io/k8s-staging-test-infra/label_sync:v20261212-5973d7b805@sha256:fb57f2036f884fe1d48e4decb9fedcad18cc0f77e5e2440cfd1a52f3f2cb96d3
       args:
         - --config=$(workspaces.config.path)/labels.yaml
         - --token=$(workspaces.token.path)/oauth
