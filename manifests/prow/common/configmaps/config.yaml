@@ -45,10 +45,10 @@ data:
             path_strategy: explicit
           s3_credentials_secret: s3-credentials
           utility_images:
-            clonerefs: us-docker.pkg.dev/k8s-infra-prow/images/clonerefs:v20261218-2682b4527@sha256:f93fb2fa6e47be20deefaee5ecec9962a2a9610c5ccbdc3b8e48a9891d88042a
-            entrypoint: us-docker.pkg.dev/k8s-infra-prow/images/entrypoint:v20261218-2682b4527@sha256:02a9f6ac865f238683513a7e128566327cb56a5b85cb00ac34db7e7fed0b128b
-            initupload: us-docker.pkg.dev/k8s-infra-prow/images/initupload:v20261218-2682b4527@sha256:6b9b66c1c3bf2330b022b692bdcea0a5cc94ae03e49e6ca98bc13e99df17c8b5
-            sidecar: us-docker.pkg.dev/k8s-infra-prow/images/sidecar:v20261218-2682b4527@sha256:74340bf2c20b3183ae271ad327f6268567e5018a83ca78466b4221b7adeef56c
+            clonerefs: us-docker.pkg.dev/k8s-infra-prow/images/clonerefs:v20261227-52df65096@sha256:3bd2722f7c548677ab0ca81e7e524e6d66a1e783eed5c9552482f863d6295f47
+            entrypoint: us-docker.pkg.dev/k8s-infra-prow/images/entrypoint:v20261227-52df65096@sha256:9906d8f21e635f3e6710648b2ab5577f7a214372226ea2f5d01d919437e5b44e
+            initupload: us-docker.pkg.dev/k8s-infra-prow/images/initupload:v20261227-52df65096@sha256:c045ea646f33b36820bc01573922e4872db3e81b5e2018f49fb2314f345feec5
+            sidecar: us-docker.pkg.dev/k8s-infra-prow/images/sidecar:v20261227-52df65096@sha256:833695a762d60066041271623e929f0d6313510a159527ee53ae767661783496
 
     tide:
       queries:
