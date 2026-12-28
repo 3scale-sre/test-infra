@@ -12,40 +12,40 @@ labels:
 images:
   - name: quay.io/prow/crier
     newName: us-docker.pkg.dev/k8s-infra-prow/images/crier
-    newTag: v20261218-2682b4527
-    digest: sha256:1d3d3228e6322dd0683e4572dd82694abf7e61fa3c08881d4f62ad0c736776d8
+    newTag: v20261227-52df65096
+    digest: sha256:c9e376f03de2ea6ec62714cc68e21af056210ef3a89b098f50d2702934c47594
   - name: quay.io/prow/deck
     newName: us-docker.pkg.dev/k8s-infra-prow/images/deck
-    newTag: v20261218-2682b4527
-    digest: sha256:c240a8d9f45a90730e8eb98e9a535a181046bc8baf955f404410a96fccb87039
+    newTag: v20261227-52df65096
+    digest: sha256:44a8371362929eb8bbd424029e2d087a694bc548c16e146e227b7480b081f4c6
   - name: quay.io/prow/ghproxy
     newName: us-docker.pkg.dev/k8s-infra-prow/images/ghproxy
-    newTag: v20261218-2682b4527
-    digest: sha256:2a0450c306863a05a1ade05a9af78ca1bfa8ce9e16b9f8106bf89b0767f4344a
+    newTag: v20261227-52df65096
+    digest: sha256:70fb6a9d468d49c5f0aab87ba409af39ef2b398053b83ec144ea96aa725f8e61
   - name: quay.io/prow/hook
     newName: us-docker.pkg.dev/k8s-infra-prow/images/hook
-    newTag: v20261218-2682b4527
-    digest: sha256:7e76df1334eda41818d325355ae29c0d66d7815f568c5824ae1bb47288296bbb
+    newTag: v20261227-52df65096
+    digest: sha256:64d9506d311c806429765d6f6af6fd0a8ed57cd401d6514e7062ce9f4bc3a5f7
   - name: quay.io/prow/horologium
     newName: us-docker.pkg.dev/k8s-infra-prow/images/horologium
-    newTag: v20261218-2682b4527
-    digest: sha256:be9cff444575a3f4590ce82ea8a75f5bcb9f17b44d5fc2acb97e0f99f0845ba9
+    newTag: v20261227-52df65096
+    digest: sha256:b40021bcc24c1a0f9eaadade3fcba8bb070fcf7c9f5451954122adfce431375b
   - name: quay.io/prow/prow-controller-manager
     newName: us-docker.pkg.dev/k8s-infra-prow/images/prow-controller-manager
-    newTag: v20261218-2682b4527
-    digest: sha256:912b82c3c87e88cf2e6126ba59310bf0f8bf0d210db0e33f5bf88844bb2680b2
+    newTag: v20261227-52df65096
+    digest: sha256:d6239dbbd2d328658cec02a1a1dd8d6c9f6014ddf1689648a1c0c44c9711ae42
   - name: quay.io/prow/sinker
     newName: us-docker.pkg.dev/k8s-infra-prow/images/sinker
-    newTag: v20261218-2682b4527
-    digest: sha256:a5d2848e91852d41d1fcaab9a248b9e8c5e907a3ab9d6b0d82f5725d32df1059
+    newTag: v20261227-52df65096
+    digest: sha256:3d6a4d8d415459131011a82e4c2d9cdcc637de81c5e39d63ae0b172836d77135
   - name: quay.io/prow/status-reconciler
     newName: us-docker.pkg.dev/k8s-infra-prow/images/status-reconciler
-    newTag: v20261218-2682b4527
-    digest: sha256:37b67ec58985e1eee2a48ecf603f3668baf29d02bb362eb40ae0fc45131efe76
+    newTag: v20261227-52df65096
+    digest: sha256:2c8e268cc77906eb28882f534b56b6f35d9d37fc21bbd5167cb817f14cb0f975
   - name: quay.io/prow/tide
     newName: us-docker.pkg.dev/k8s-infra-prow/images/tide
-    newTag: v20261218-2682b4527
-    digest: sha256:bad099d2bf57b924a8af55267ef91230b3b250f960dd42b5bc0dba87832aae22
+    newTag: v20261227-52df65096
+    digest: sha256:9980b44384aafe814f5df95c28104923feacdd7b90a2e607d18cc90edb96499e
 patches:
   - patch: |-
 
